@@ -23,10 +23,14 @@
     <string name="notifications_label">Notifications</string>
     <string name="coming_soon_value">Coming soon</string>
     <string name="app_version_label">App version</string>
-    <string name="app_version_value">0.1.0</string>
     <string name="back_content_description">Back</string>
     <string name="settings_content_description">Settings</string>
     <string name="add_parcel_content_description">Add parcel</string>
     <string name="play_route_animation_content_description">Play route animation</string>
     <string name="save_parcel_button">Save</string>
+    <string name="theme_save_failed_message">Could not save the theme. Select it again to retry.</string>
+    <string name="parcels_load_failed_message">Could not load parcels. Try again.</string>
+    <string name="parcel_route_title">Parcel route</string>
+    <string name="route_load_failed_message">Could not load the parcel route.</string>
+    <string name="retry_button">Retry</string>
 </resources>

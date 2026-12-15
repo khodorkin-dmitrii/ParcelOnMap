@@ -22,6 +22,7 @@ fun ParcelListRoute(
         onParcelClick = onParcelClick,
         onSettingsClick = onSettingsClick,
         onAddParcelClick = onAddParcelClick,
+        onRetryClick = viewModel::retry,
         modifier = modifier
     )
 }

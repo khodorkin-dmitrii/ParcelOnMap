@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +41,7 @@ fun ParcelListScreen(
     onParcelClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onAddParcelClick: () -> Unit,
+    onRetryClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -77,6 +79,18 @@ fun ParcelListScreen(
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     CircularProgressIndicator()
+                }
+            }
+
+            state.hasError -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(text = stringResource(R.string.parcels_load_failed_message))
+                    Button(onClick = onRetryClick) {
+                        Text(text = stringResource(R.string.retry_button))
+                    }
                 }
             }
 
@@ -182,7 +196,8 @@ private fun ParcelListScreenPreview() {
             state = ParcelListPreviewData.content,
             onParcelClick = {},
             onSettingsClick = {},
-            onAddParcelClick = {}
+            onAddParcelClick = {},
+            onRetryClick = {}
         )
     }
 }
@@ -197,7 +212,8 @@ private fun ParcelListScreenNightPreview() {
             state = ParcelListPreviewData.content,
             onParcelClick = {},
             onSettingsClick = {},
-            onAddParcelClick = {}
+            onAddParcelClick = {},
+            onRetryClick = {}
         )
     }
 }

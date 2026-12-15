@@ -6,7 +6,9 @@ data class ParcelMapUiState(
     val points: List<ParcelMapPointUiModel>,
     val emptyMessage: String,
     val replayState: ParcelRouteReplayState = ParcelRouteReplayState(),
-    val cameraState: ParcelMapCameraState? = null
+    val cameraState: ParcelMapCameraState? = null,
+    val isLoading: Boolean = false,
+    val hasError: Boolean = false
 )
 
 data class ParcelMapPointUiModel(
@@ -28,7 +30,8 @@ data class ParcelRouteReplayState(
     val phase: ParcelRouteReplayPhase = ParcelRouteReplayPhase.Idle,
     val currentSegmentIndex: Int = 0,
     val currentSegmentProgress: Float = 0f,
-    val showFullRoute: Boolean = true
+    val showFullRoute: Boolean = true,
+    val runId: Long = 0
 ) {
     val isRunning: Boolean
         get() = phase == ParcelRouteReplayPhase.MovingToStart ||
@@ -41,3 +44,7 @@ enum class ParcelRouteReplayPhase {
     DrawingRoute,
     Finished
 }
+
+// Restoration applies to the replay active when this map instance was created.
+internal fun ParcelRouteReplayState.isRestoredReplay(initialState: ParcelRouteReplayState): Boolean =
+    isRunning && initialState.isRunning && runId == initialState.runId

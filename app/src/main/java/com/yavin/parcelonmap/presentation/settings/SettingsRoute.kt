@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.SnackbarHostState
+import com.yavin.parcelonmap.BuildConfig
 import com.yavin.parcelonmap.ui.R
 import com.yavin.parcelonmap.ui.settings.SettingsScreen
 
@@ -35,6 +36,8 @@ fun SettingsRoute(
 
     SettingsScreen(
         themeMode = uiState.themeMode,
+        appVersion = BuildConfig.VERSION_NAME,
+        hasThemeSaveError = uiState.hasThemeSaveError,
         isSampleDataImporting = uiState.isSampleDataImporting,
         snackbarHostState = snackbarHostState,
         onThemeModeClick = viewModel::onThemeModeSelected,

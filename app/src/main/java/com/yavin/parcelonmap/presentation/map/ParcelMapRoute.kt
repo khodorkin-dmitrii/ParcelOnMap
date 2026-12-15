@@ -22,6 +22,7 @@ fun ParcelMapRoute(
     ParcelMapScreen(
         state = uiState,
         onRouteReplayClick = viewModel::onRouteReplayClick,
+        onRetryClick = viewModel::retry,
         onCameraPositionChanged = viewModel::onCameraPositionChanged,
         onBackClick = onBackClick,
         onSettingsClick = onSettingsClick,

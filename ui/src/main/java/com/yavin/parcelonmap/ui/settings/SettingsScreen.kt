@@ -1,6 +1,11 @@
 package com.yavin.parcelonmap.ui.settings
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +41,8 @@ import com.yavin.parcelonmap.ui.theme.ParcelOnMapTheme
 @Composable
 fun SettingsScreen(
     themeMode: AppThemeMode,
+    appVersion: String,
+    hasThemeSaveError: Boolean,
     isSampleDataImporting: Boolean,
     snackbarHostState: SnackbarHostState,
     onThemeModeClick: (AppThemeMode) -> Unit,
@@ -64,12 +71,22 @@ fun SettingsScreen(
     ) { innerPadding ->
         Column(
             modifier = Modifier
-                .padding(innerPadding),
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .verticalScroll(rememberScrollState()),
         ) {
             ThemeSettings(
                 themeMode = themeMode,
                 onThemeModeClick = onThemeModeClick
             )
+            if (hasThemeSaveError) {
+                Text(
+                    text = stringResource(R.string.theme_save_failed_message),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
             SampleDataSettings(
                 isImporting = isSampleDataImporting,
                 onLoadSampleDataClick = onLoadSampleDataClick,
@@ -77,9 +94,10 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .padding(16.dp)
             )
-            AppInfo(modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp))
+            AppInfo(
+                appVersion = appVersion,
+                modifier = Modifier.fillMaxWidth().padding(16.dp)
+            )
         }
     }
 }
@@ -134,7 +152,7 @@ private fun ThemeSettings (
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Row(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().selectableGroup()
         ) {
             ThemeModeOption(
                 text = stringResource(R.string.theme_system_default),
@@ -160,6 +178,7 @@ private fun ThemeSettings (
 
 @Composable
 private fun AppInfo (
+    appVersion: String,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -180,7 +199,7 @@ private fun AppInfo (
         )
         SettingsRow(
             label = stringResource(R.string.app_version_label),
-            value = stringResource(R.string.app_version_value)
+            value = appVersion
         )
     }
 }
@@ -194,12 +213,12 @@ private fun ThemeModeOption(
 ) {
     Column(
         modifier = modifier
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         RadioButton(
             selected = selected,
-            onClick = onClick
+            onClick = null
         )
         Text(
             text = text,
@@ -237,6 +256,8 @@ private fun SettingsScreenPreview() {
             themeMode = SettingsPreviewData.system.themeMode,
             isSampleDataImporting = SettingsPreviewData.system.isSampleDataImporting,
             snackbarHostState = SnackbarHostState(),
+            appVersion = "Preview",
+            hasThemeSaveError = false,
             onThemeModeClick = {},
             onLoadSampleDataClick = {},
             onBackClick = {}
@@ -252,6 +273,8 @@ private fun SettingsScreenLightPreview() {
             themeMode = SettingsPreviewData.light.themeMode,
             isSampleDataImporting = SettingsPreviewData.light.isSampleDataImporting,
             snackbarHostState = SnackbarHostState(),
+            appVersion = "Preview",
+            hasThemeSaveError = false,
             onThemeModeClick = {},
             onLoadSampleDataClick = {},
             onBackClick = {}
@@ -267,6 +290,8 @@ private fun SettingsScreenDarkPreview() {
             themeMode = SettingsPreviewData.dark.themeMode,
             isSampleDataImporting = SettingsPreviewData.dark.isSampleDataImporting,
             snackbarHostState = SnackbarHostState(),
+            appVersion = "Preview",
+            hasThemeSaveError = false,
             onThemeModeClick = {},
             onLoadSampleDataClick = {},
             onBackClick = {}

@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +62,7 @@ import com.yavin.parcelonmap.ui.theme.ParcelOnMapTheme
 fun ParcelMapScreen(
     state: ParcelMapUiState,
     onRouteReplayClick: () -> Unit,
+    onRetryClick: () -> Unit,
     onCameraPositionChanged: (
         latitude: Double,
         longitude: Double,
@@ -81,7 +84,13 @@ fun ParcelMapScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(text = state.trackingNumber)
+                    Text(
+                        text = if (state.hasError) {
+                            stringResource(R.string.parcel_route_title)
+                        } else {
+                            state.trackingNumber
+                        }
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = topAppBarColor,
@@ -110,12 +119,13 @@ fun ParcelMapScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (state.points.isNotEmpty()) {
+            if (!state.isLoading && !state.hasError && state.points.isNotEmpty()) {
                 ParcelRouteMap(
                     points = state.points,
                     replayState = replayState,
                     cameraState = state.cameraState,
                     onCameraPositionChanged = onCameraPositionChanged,
+                    contentPadding = innerPadding,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -133,13 +143,22 @@ fun ParcelMapScreen(
                     modifier = Modifier.padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = state.status,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    if (state.points.isEmpty()) {
+                    if (!state.hasError && !state.isLoading) {
                         Text(
+                            text = state.status,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    when {
+                        state.isLoading -> CircularProgressIndicator()
+                        state.hasError -> {
+                            Text(text = stringResource(R.string.route_load_failed_message))
+                            Button(onClick = onRetryClick) {
+                                Text(text = stringResource(R.string.retry_button))
+                            }
+                        }
+                        state.points.isEmpty() -> Text(
                             text = state.emptyMessage,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -147,11 +166,12 @@ fun ParcelMapScreen(
                 }
             }
 
-            if (state.points.size > 1) {
+            if (!state.isLoading && !state.hasError && state.points.size > 1) {
                 FloatingActionButton(
                     onClick = onRouteReplayClick,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .padding(innerPadding)
                         .padding(vertical = 30.dp, horizontal = 64.dp),
                     containerColor = if (replayState.isRunning) {
                         MaterialTheme.colorScheme.surfaceVariant
@@ -172,7 +192,7 @@ fun ParcelMapScreen(
             }
 
             RouteReplayDecorativeOverlay(
-                visible = replayState.isRunning && state.points.size > 1,
+                visible = !state.isLoading && !state.hasError && replayState.isRunning && state.points.size > 1,
                 isPlaneMirrored = replayState.isCurrentSegmentMovingEast(points = state.points),
                 modifier = Modifier.align(Alignment.BottomStart)
             )
@@ -281,6 +301,7 @@ private fun ParcelMapScreenPreview() {
         ParcelMapScreen(
             state = ParcelMapPreviewData.notFound,
             onRouteReplayClick = {},
+            onRetryClick = {},
             onCameraPositionChanged = { _, _, _, _, _ -> },
             onBackClick = {},
             onSettingsClick = {}

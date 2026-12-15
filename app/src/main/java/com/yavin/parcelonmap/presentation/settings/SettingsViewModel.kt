@@ -1,5 +1,7 @@
 package com.yavin.parcelonmap.presentation.settings
 
+import android.database.sqlite.SQLiteException
+import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yavin.parcelonmap.data.settings.AppSettingsRepository
@@ -24,17 +26,20 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val isSampleDataImporting = MutableStateFlow(false)
+    private val hasThemeSaveError = MutableStateFlow(false)
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 1)
 
     val events: SharedFlow<SettingsEvent> = _events
 
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.themeMode,
-        isSampleDataImporting
-    ) { mode, importing ->
+        isSampleDataImporting,
+        hasThemeSaveError
+    ) { mode, importing, saveError ->
         SettingsUiState(
             themeMode = mode,
-            isSampleDataImporting = importing
+            isSampleDataImporting = importing,
+            hasThemeSaveError = saveError
         )
     }
         .stateIn(
@@ -45,7 +50,12 @@ class SettingsViewModel @Inject constructor(
 
     fun onThemeModeSelected(mode: AppThemeMode) {
         viewModelScope.launch {
-            repository.setThemeMode(mode)
+            try {
+                repository.setThemeMode(mode)
+                hasThemeSaveError.value = false
+            } catch (_: IOException) {
+                hasThemeSaveError.value = true
+            }
         }
     }
 
@@ -57,13 +67,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             isSampleDataImporting.update { true }
             try {
-                runCatching {
-                    importMockParcels()
-                }.onSuccess {
-                    _events.emit(SettingsEvent.SampleDataImportSucceeded)
-                }.onFailure {
-                    _events.emit(SettingsEvent.SampleDataImportFailed)
-                }
+                importMockParcels()
+                _events.emit(SettingsEvent.SampleDataImportSucceeded)
+            } catch (error: Exception) {
+                if (error !is IOException && error !is SQLiteException) throw error
+                _events.emit(SettingsEvent.SampleDataImportFailed)
             } finally {
                 isSampleDataImporting.update { false }
             }

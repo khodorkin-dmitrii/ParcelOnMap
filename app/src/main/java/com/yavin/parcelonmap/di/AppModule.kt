@@ -11,6 +11,7 @@ import com.yavin.parcelonmap.data.repository.ParcelRepository
 import com.yavin.parcelonmap.data.repository.RoomParcelRepository
 import com.yavin.parcelonmap.data.sample.ParcelMockDataFactory
 import com.yavin.parcelonmap.data.settings.AppSettingsRepository
+import com.yavin.parcelonmap.data.settings.appSettingsCorruptionHandler
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -18,7 +19,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
+private val Context.appSettingsDataStore by preferencesDataStore(
+    name = "app_settings",
+    corruptionHandler = appSettingsCorruptionHandler
+)
 
 @Module
 @InstallIn(SingletonComponent::class)

@@ -1,5 +1,6 @@
 package com.yavin.parcelonmap.ui.parcel.map
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ fun ParcelRouteMap(
         bearing: Float,
         tilt: Float
     ) -> Unit,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
     if (points.isEmpty()) {
@@ -66,13 +68,10 @@ fun ParcelRouteMap(
     var isCameraReadyToObserve by remember(cameraPositionState) {
         mutableStateOf(cameraState == null)
     }
-    val shouldResumeReplayCameraOnStart = remember(cameraPositionState) {
-        replayState.isRunning
-    }
-    val resumedReplaySegmentIndex = remember(cameraPositionState) {
-        replayState.currentSegmentIndex.takeIf {
-            replayState.phase == ParcelRouteReplayPhase.DrawingRoute
-        }
+    val initialReplayState = remember(cameraPositionState) { replayState }
+    val shouldResumeReplayCameraOnStart = replayState.isRestoredReplay(initialReplayState)
+    val resumedReplaySegmentIndex = initialReplayState.currentSegmentIndex.takeIf {
+        initialReplayState.phase == ParcelRouteReplayPhase.DrawingRoute
     }
 
     LaunchedEffect(cameraPositionState, cameraState) {
@@ -190,7 +189,8 @@ fun ParcelRouteMap(
     GoogleMap(
         modifier = modifier,
         cameraPositionState = cameraPositionState,
-        googleMapOptionsFactory = googleMapOptionsFactory
+        googleMapOptionsFactory = googleMapOptionsFactory,
+        contentPadding = contentPadding
     ) {
         points.forEachIndexed { index, point ->
             Marker(

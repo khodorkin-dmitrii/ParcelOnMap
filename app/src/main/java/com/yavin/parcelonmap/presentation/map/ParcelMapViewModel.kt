@@ -1,5 +1,7 @@
 package com.yavin.parcelonmap.presentation.map
 
+import android.database.sqlite.SQLiteException
+import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yavin.parcelonmap.data.model.Parcel
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -32,12 +35,14 @@ class ParcelMapViewModel @AssistedInject constructor(
     private val formatter = DateTimeFormatter.ofPattern("dd MMM HH:mm")
     private val zoneId = ZoneId.systemDefault()
     private var routeReplayJob: Job? = null
+    private val retryRequest = MutableStateFlow(0)
     private val _uiState = MutableStateFlow(
         ParcelMapUiState(
             trackingNumber = "Loading",
             status = "Loading",
             points = emptyList(),
-            emptyMessage = "Loading parcel route..."
+            emptyMessage = "Loading parcel route...",
+            isLoading = true
         )
     )
 
@@ -45,20 +50,42 @@ class ParcelMapViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            repository.observeParcel(parcelId).collect { parcel ->
-                _uiState.update { state ->
-                    parcel?.toUiState(
-                        replayState = state.replayState,
-                        cameraState = state.cameraState
-                    ) ?: state.copy(
-                        trackingNumber = "Unknown parcel",
-                        status = "Not found",
-                        points = emptyList(),
-                        emptyMessage = "Parcel route is unavailable."
-                    )
+            retryRequest.collectLatest {
+                _uiState.update { it.copy(isLoading = true, hasError = false) }
+                try {
+                    repository.observeParcel(parcelId).collect { parcel ->
+                        _uiState.update { state ->
+                            parcel?.toUiState(
+                                replayState = state.replayState,
+                                cameraState = state.cameraState
+                            ) ?: state.copy(
+                                trackingNumber = "Unknown parcel",
+                                status = "Not found",
+                                points = emptyList(),
+                                emptyMessage = "Parcel route is unavailable.",
+                                isLoading = false,
+                                hasError = false
+                            )
+                        }
+                    }
+                } catch (error: Exception) {
+                    if (error !is IOException && error !is SQLiteException) throw error
+                    routeReplayJob?.cancel()
+                    _uiState.update { state ->
+                        state.copy(
+                            points = emptyList(),
+                            replayState = ParcelRouteReplayState(runId = state.replayState.runId),
+                            isLoading = false,
+                            hasError = true
+                        )
+                    }
                 }
             }
         }
+    }
+
+    fun retry() {
+        retryRequest.update { it + 1 }
     }
 
     @AssistedFactory
@@ -92,20 +119,23 @@ class ParcelMapViewModel @AssistedInject constructor(
     }
 
     fun onRouteReplayClick() {
-        if (_uiState.value.replayState.isRunning || _uiState.value.points.size < 2) {
+        if (_uiState.value.isLoading || _uiState.value.hasError ||
+            _uiState.value.replayState.isRunning || _uiState.value.points.size < 2
+        ) {
             return
         }
 
         routeReplayJob?.cancel()
         routeReplayJob = viewModelScope.launch {
-            startRouteReplay()
+            startRouteReplay(_uiState.value.replayState.runId + 1)
         }
     }
 
-    private suspend fun startRouteReplay() {
+    private suspend fun startRouteReplay(runId: Long) {
         setReplayState(
             ParcelRouteReplayState(
                 phase = ParcelRouteReplayPhase.MovingToStart,
+                runId = runId,
                 showFullRoute = false
             )
         )
@@ -113,12 +143,13 @@ class ParcelMapViewModel @AssistedInject constructor(
 
         val segmentCount = _uiState.value.points.lastIndex
         for (segmentIndex in 0 until segmentCount) {
-            runRouteSegment(segmentIndex)
+            runRouteSegment(segmentIndex, runId)
         }
 
         setReplayState(
             ParcelRouteReplayState(
                 phase = ParcelRouteReplayPhase.Finished,
+                runId = runId,
                 currentSegmentIndex = segmentCount,
                 currentSegmentProgress = 1f,
                 showFullRoute = true
@@ -126,7 +157,7 @@ class ParcelMapViewModel @AssistedInject constructor(
         )
     }
 
-    private suspend fun runRouteSegment(segmentIndex: Int) {
+    private suspend fun runRouteSegment(segmentIndex: Int, runId: Long) {
         val startTimeNanos = System.nanoTime()
 
         while (true) {
@@ -137,6 +168,7 @@ class ParcelMapViewModel @AssistedInject constructor(
             setReplayState(
                 ParcelRouteReplayState(
                     phase = ParcelRouteReplayPhase.DrawingRoute,
+                    runId = runId,
                     currentSegmentIndex = segmentIndex,
                     currentSegmentProgress = progress,
                     showFullRoute = false
