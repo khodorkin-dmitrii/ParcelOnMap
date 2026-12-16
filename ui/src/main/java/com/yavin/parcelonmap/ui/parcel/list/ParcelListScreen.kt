@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ fun ParcelListScreen(
     onSettingsClick: () -> Unit,
     onAddParcelClick: () -> Unit,
     onRetryClick: () -> Unit,
+    onCreateRouteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -52,6 +54,9 @@ fun ParcelListScreen(
                     Text(text = stringResource(R.string.parcels_title))
                 },
                 actions = {
+                    TextButton(onClick = onCreateRouteClick) {
+                        Text(stringResource(R.string.create_route_button))
+                    }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Default.Settings,
@@ -197,7 +202,8 @@ private fun ParcelListScreenPreview() {
             onParcelClick = {},
             onSettingsClick = {},
             onAddParcelClick = {},
-            onRetryClick = {}
+            onRetryClick = {},
+            onCreateRouteClick = {}
         )
     }
 }
@@ -213,7 +219,8 @@ private fun ParcelListScreenNightPreview() {
             onParcelClick = {},
             onSettingsClick = {},
             onAddParcelClick = {},
-            onRetryClick = {}
+            onRetryClick = {},
+            onCreateRouteClick = {}
         )
     }
 }

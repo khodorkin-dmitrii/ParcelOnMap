@@ -11,6 +11,7 @@ import com.yavin.parcelonmap.presentation.create.CreateParcelRoute
 import com.yavin.parcelonmap.presentation.list.ParcelListRoute
 import com.yavin.parcelonmap.presentation.map.ParcelMapRoute
 import com.yavin.parcelonmap.presentation.settings.SettingsRoute
+import com.yavin.parcelonmap.presentation.routebuilder.RouteBuilderRoute
 
 @Composable
 fun AppNavHost(
@@ -37,6 +38,9 @@ fun AppNavHost(
                     },
                     onAddParcelClick = {
                         backStack.add(AppRoute.CreateParcel)
+                    },
+                    onCreateRouteClick = {
+                        backStack.add(AppRoute.RouteBuilder)
                     }
                 )
             }
@@ -61,6 +65,10 @@ fun AppNavHost(
                 CreateParcelRoute(
                     onBackClick = { backStack.removeLastOrNull() }
                 )
+            }
+
+            entry<AppRoute.RouteBuilder> {
+                RouteBuilderRoute(onBackClick = { backStack.removeLastOrNull() })
             }
         }
     )

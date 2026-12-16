@@ -12,6 +12,7 @@ fun ParcelListRoute(
     onParcelClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onAddParcelClick: () -> Unit,
+    onCreateRouteClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ParcelListViewModel = hiltViewModel()
 ) {
@@ -22,6 +23,7 @@ fun ParcelListRoute(
         onParcelClick = onParcelClick,
         onSettingsClick = onSettingsClick,
         onAddParcelClick = onAddParcelClick,
+        onCreateRouteClick = onCreateRouteClick,
         onRetryClick = viewModel::retry,
         modifier = modifier
     )

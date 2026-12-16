@@ -17,4 +17,7 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object CreateParcel : AppRoute
+
+    @Serializable
+    data object RouteBuilder : AppRoute
 }

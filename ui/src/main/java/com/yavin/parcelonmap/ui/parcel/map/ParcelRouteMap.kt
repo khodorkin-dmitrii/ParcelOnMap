@@ -1,27 +1,44 @@
 package com.yavin.parcelonmap.ui.parcel.map
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.core.graphics.createBitmap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.GoogleMapOptions
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.maps.android.SphericalUtil
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.MapUiSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.hypot
+
+data class RouteMapEditing(
+    val enabled: Boolean,
+    val selectedPointIndex: Int?,
+    val onAimChanged: (latitude: Double, longitude: Double, selectedIndex: Int?, moving: Boolean) -> Unit
+)
 
 @Composable
 fun ParcelRouteMap(
@@ -36,9 +53,10 @@ fun ParcelRouteMap(
         tilt: Float
     ) -> Unit,
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editing: RouteMapEditing? = null
 ) {
-    if (points.isEmpty()) {
+    if (points.isEmpty() && editing == null) {
         return
     }
 
@@ -72,6 +90,28 @@ fun ParcelRouteMap(
     val shouldResumeReplayCameraOnStart = replayState.isRestoredReplay(initialReplayState)
     val resumedReplaySegmentIndex = initialReplayState.currentSegmentIndex.takeIf {
         initialReplayState.phase == ParcelRouteReplayPhase.DrawingRoute
+    }
+    val currentEditing by rememberUpdatedState(editing)
+    val selectionRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
+    var mapLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(cameraPositionState, coordinates, mapLoaded, selectionRadiusPx) {
+        if (!mapLoaded || currentEditing == null) return@LaunchedEffect
+        snapshotFlow { cameraPositionState.position to cameraPositionState.isMoving }
+            .collect { (position, moving) ->
+                val projection = cameraPositionState.projection ?: return@collect
+                val center = projection.toScreenLocation(position.target)
+                val nearest = coordinates.indices.minByOrNull { index ->
+                    val pixel = projection.toScreenLocation(coordinates[index])
+                    hypot((pixel.x - center.x).toDouble(), (pixel.y - center.y).toDouble())
+                }?.takeIf { index ->
+                    val pixel = projection.toScreenLocation(coordinates[index])
+                    hypot((pixel.x - center.x).toDouble(), (pixel.y - center.y).toDouble()) <= selectionRadiusPx
+                }
+                currentEditing?.onAimChanged?.invoke(
+                    position.target.latitude, position.target.longitude, nearest, moving
+                )
+            }
     }
 
     LaunchedEffect(cameraPositionState, cameraState) {
@@ -190,13 +230,30 @@ fun ParcelRouteMap(
         modifier = modifier,
         cameraPositionState = cameraPositionState,
         googleMapOptionsFactory = googleMapOptionsFactory,
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
+        onMapLoaded = { mapLoaded = true },
+        uiSettings = if (editing == null) MapUiSettings() else MapUiSettings(
+            scrollGesturesEnabled = editing.enabled,
+            zoomGesturesEnabled = editing.enabled,
+            rotationGesturesEnabled = editing.enabled,
+            tiltGesturesEnabled = editing.enabled,
+            zoomControlsEnabled = false,
+            mapToolbarEnabled = false
+        )
     ) {
         points.forEachIndexed { index, point ->
+            val isSelected = editing?.selectedPointIndex == index
+            val editorIcon = if (editing != null) {
+                numberedMarkerIcon(index + 1, isSelected)
+            } else null
+            val markerState = remember(coordinates[index]) { MarkerState(position = coordinates[index]) }
             Marker(
-                state = MarkerState(position = coordinates[index]),
+                state = markerState,
                 title = point.title,
-                snippet = point.timeLabel
+                snippet = point.timeLabel,
+                icon = editorIcon,
+                anchor = if (editing != null) Offset(0.5f, 0.5f) else Offset(0.5f, 1f),
+                onClick = { editing != null }
             )
         }
 
@@ -206,6 +263,39 @@ fun ParcelRouteMap(
                 geodesic = true
             )
         }
+
+        if (editing != null && replayState.isRunning && routePath.isNotEmpty()) {
+            val movingMarkerState = remember { MarkerState(position = routePath.last()) }
+                .apply { position = routePath.last() }
+            Marker(
+                state = movingMarkerState,
+                title = null,
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN),
+                onClick = { true }
+            )
+        }
+    }
+}
+
+@Composable
+private fun numberedMarkerIcon(number: Int, selected: Boolean): BitmapDescriptor {
+    val density = LocalDensity.current.density
+    return remember(number, selected, density) {
+        val size = (36 * density).toInt().coerceAtLeast(1)
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val center = size / 2f
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawCircle(center, center, center, paint)
+        paint.color = if (selected) 0xFF1565C0.toInt() else 0xFFB3261E.toInt()
+        canvas.drawCircle(center, center, center - 2 * density, paint)
+        paint.color = android.graphics.Color.WHITE
+        paint.textSize = 14 * density
+        paint.textAlign = Paint.Align.CENTER
+        paint.isFakeBoldText = true
+        canvas.drawText(number.toString(), center, center - (paint.ascent() + paint.descent()) / 2, paint)
+        BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 }
 
@@ -245,7 +335,7 @@ private fun buildRoutePath(
     coordinates: List<LatLng>,
     replayState: ParcelRouteReplayState
 ): List<LatLng> {
-    if (replayState.showFullRoute || coordinates.size == 1) {
+    if (replayState.showFullRoute || coordinates.size < 2) {
         return coordinates
     }
 

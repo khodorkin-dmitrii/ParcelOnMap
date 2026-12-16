@@ -33,4 +33,16 @@
     <string name="parcel_route_title">Parcel route</string>
     <string name="route_load_failed_message">Could not load the parcel route.</string>
     <string name="retry_button">Retry</string>
+    <string name="create_route_button">Create route</string>
+    <string name="route_builder_title">Route builder</string>
+    <string name="route_aim_hint">Aim to add a point · Points: %1$d</string>
+    <string name="route_selected_point">Point %1$d · %2$s</string>
+    <string name="route_add_point">Add point</string>
+    <string name="route_delete_point">Delete</string>
+    <string name="route_label_point">Label</string>
+    <string name="route_point_label">Point label (optional)</string>
+    <string name="route_play">Play</string>
+    <string name="route_playing">Playing route · Editing disabled</string>
+    <string name="route_cancel">Cancel</string>
+    <string name="route_crosshair">Route point crosshair</string>
 </resources>
