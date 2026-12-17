@@ -2,6 +2,8 @@ package com.yavin.parcelonmap.ui.parcel.map
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.core.graphics.createBitmap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -16,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.GoogleMapOptions
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -33,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.hypot
+import kotlin.math.ceil
 
 data class RouteMapEditing(
     val enabled: Boolean,
@@ -244,15 +248,15 @@ fun ParcelRouteMap(
         points.forEachIndexed { index, point ->
             val isSelected = editing?.selectedPointIndex == index
             val editorIcon = if (editing != null) {
-                numberedMarkerIcon(index + 1, isSelected)
+                numberedMarkerIcon(index + 1, isSelected, point.markerLabel)
             } else null
             val markerState = remember(coordinates[index]) { MarkerState(position = coordinates[index]) }
             Marker(
                 state = markerState,
                 title = point.title,
                 snippet = point.timeLabel,
-                icon = editorIcon,
-                anchor = if (editing != null) Offset(0.5f, 0.5f) else Offset(0.5f, 1f),
+                icon = editorIcon?.descriptor,
+                anchor = editorIcon?.anchor ?: Offset(0.5f, 1f),
                 onClick = { editing != null }
             )
         }
@@ -278,26 +282,65 @@ fun ParcelRouteMap(
 }
 
 @Composable
-private fun numberedMarkerIcon(number: Int, selected: Boolean): BitmapDescriptor {
+private fun numberedMarkerIcon(number: Int, selected: Boolean, label: String): NumberedMarkerIcon {
     val density = LocalDensity.current.density
-    return remember(number, selected, density) {
-        val size = (36 * density).toInt().coerceAtLeast(1)
-        val bitmap = createBitmap(size, size)
+    val labelTextSize = with(LocalDensity.current) { 12.sp.toPx() }
+    return remember(number, selected, label, density, labelTextSize) {
+        val diameter = (28 * density).toInt().coerceAtLeast(1)
+        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(32, 32, 32)
+            textSize = labelTextSize
+            textAlign = Paint.Align.CENTER
+        }
+        val visibleLabel = TextUtils.ellipsize(
+            label.trim(), labelPaint, 180 * density, TextUtils.TruncateAt.END
+        ).toString()
+        val hasLabel = visibleLabel.isNotEmpty()
+        val labelPadding = 4 * density
+        val labelWidth = if (hasLabel) {
+            ceil(labelPaint.measureText(visibleLabel) + 12 * density).toInt()
+        } else 0
+        val labelHeight = if (hasLabel) {
+            ceil(labelPaint.descent() - labelPaint.ascent() + 2 * labelPadding).toInt()
+        } else 0
+        val labelTop = diameter + 4 * density
+        val width = maxOf(diameter, labelWidth)
+        val height = if (hasLabel) ceil(labelTop + labelHeight).toInt() else diameter
+        val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val center = size / 2f
+        val centerX = width / 2f
+        val centerY = diameter / 2f
         paint.color = android.graphics.Color.WHITE
-        canvas.drawCircle(center, center, center, paint)
+        canvas.drawCircle(centerX, centerY, centerY, paint)
         paint.color = if (selected) 0xFF1565C0.toInt() else 0xFFB3261E.toInt()
-        canvas.drawCircle(center, center, center - 2 * density, paint)
+        canvas.drawCircle(centerX, centerY, centerY - 2 * density, paint)
         paint.color = android.graphics.Color.WHITE
-        paint.textSize = 14 * density
+        paint.textSize = 12 * density
         paint.textAlign = Paint.Align.CENTER
         paint.isFakeBoldText = true
-        canvas.drawText(number.toString(), center, center - (paint.ascent() + paint.descent()) / 2, paint)
-        BitmapDescriptorFactory.fromBitmap(bitmap)
+        canvas.drawText(number.toString(), centerX, centerY - (paint.ascent() + paint.descent()) / 2, paint)
+        if (hasLabel) {
+            val labelLeft = (width - labelWidth) / 2f
+            canvas.drawRoundRect(
+                labelLeft, labelTop, labelLeft + labelWidth, labelTop + labelHeight,
+                4 * density, 4 * density, paint
+            )
+            canvas.drawText(
+                visibleLabel, centerX, labelTop + labelPadding - labelPaint.ascent(), labelPaint
+            )
+        }
+        NumberedMarkerIcon(
+            descriptor = BitmapDescriptorFactory.fromBitmap(bitmap),
+            anchor = Offset(0.5f, centerY / height)
+        )
     }
 }
+
+private data class NumberedMarkerIcon(
+    val descriptor: BitmapDescriptor,
+    val anchor: Offset
+)
 
 private const val SinglePointCameraZoom = 7f
 private const val MinRouteCameraZoom = 2f

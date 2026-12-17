@@ -15,7 +15,8 @@ data class ParcelMapPointUiModel(
     val title: String,
     val latitude: Double,
     val longitude: Double,
-    val timeLabel: String
+    val timeLabel: String,
+    val markerLabel: String = ""
 )
 
 data class ParcelMapCameraState(

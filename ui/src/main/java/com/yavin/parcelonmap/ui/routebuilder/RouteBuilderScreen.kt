@@ -59,7 +59,10 @@ fun RouteBuilderScreen(
         state.points.mapIndexed { index, point ->
             ParcelMapPointUiModel(
                 title = "${index + 1}. ${point.label}",
-                latitude = point.latitude, longitude = point.longitude, timeLabel = ""
+                latitude = point.latitude,
+                longitude = point.longitude,
+                timeLabel = "",
+                markerLabel = point.label
             )
         }
     }
