@@ -1,6 +1,9 @@
 package com.yavin.parcelonmap.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import com.yavin.parcelonmap.testing.FakeSettingsDataStore
@@ -18,6 +21,9 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.buffer
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppSettingsRepositoryTest {
@@ -72,15 +78,30 @@ class AppSettingsRepositoryTest {
     fun `corrupted preferences recover and allow saving a new theme`() = runTest {
         val file = folder.newFile("settings.preferences_pb")
         file.writeBytes(byteArrayOf(0xff.toByte()))
+        val path = file.absolutePath.toPath()
         val dataStore = PreferenceDataStoreFactory.create(
+            // Android FileStorage uses renameTo in JVM tests, which cannot replace files on Windows.
+            storage = OkioStorage(
+                fileSystem = FileSystem.SYSTEM,
+                serializer = PreferencesSerializer,
+                producePath = { path }
+            ),
             corruptionHandler = appSettingsCorruptionHandler,
-            scope = backgroundScope,
-            produceFile = { file }
+            scope = backgroundScope
         )
         val repository = AppSettingsRepository(dataStore)
 
+        // Check actual recovery rather than the repository's fallback after an IOException.
+        assertEquals(emptyPreferences(), dataStore.data.first())
         assertEquals(AppThemeMode.System, repository.themeMode.first())
         repository.setThemeMode(AppThemeMode.Dark)
         assertEquals(AppThemeMode.Dark, repository.themeMode.first())
+        repository.setThemeMode(AppThemeMode.Light)
+        assertEquals(AppThemeMode.Light, repository.themeMode.first())
+
+        FileSystem.SYSTEM.source(path).buffer().use { source ->
+            val persisted = PreferencesSerializer.readFrom(source)
+            assertEquals("light", persisted[stringPreferencesKey("theme_mode")])
+        }
     }
 }
