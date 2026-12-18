@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schematic map for Compose Preview only; no external tiles or API key required. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="200dp"
+    android:viewportWidth="400"
+    android:viewportHeight="800">
+    <path android:fillColor="#ECEDE7" android:pathData="M0,0h400v800h-400z" />
+    <path android:fillColor="#D0E2C2" android:pathData="M0,120h110v145h-110zM265,350h135v150h-135zM0,650h125v150h-125z" />
+    <path android:fillColor="#B3D9E8" android:pathData="M240,0C170,160 340,220 255,370C170,520 210,640 130,800h50C260,640 210,530 300,390C390,230 220,155 290,0z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="9"
+        android:pathData="M40,0V800M105,0V800M175,0V800M330,0V800M390,0V800M0,100H400M0,190H400M0,280H400M0,370H400M0,460H400M0,550H400M0,640H400M0,730H400" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#F2CE83"
+        android:strokeWidth="15"
+        android:pathData="M0,620L400,260M0,325L400,625" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFF5DB"
+        android:strokeWidth="9"
+        android:pathData="M0,620L400,260M0,325L400,625" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="10"
+        android:strokeLineJoin="round"
+        android:pathData="M105,550V370H175V280H330" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#3973CD"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:pathData="M105,550V370H175V280H330" />
+    <path
+        android:fillColor="#3973CD"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:pathData="M105,539a11,11 0,1 0,0 22a11,11 0,1 0,0 -22M175,359a11,11 0,1 0,0 22a11,11 0,1 0,0 -22M330,269a11,11 0,1 0,0 22a11,11 0,1 0,0 -22" />
+</vector>

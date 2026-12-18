@@ -1,5 +1,6 @@
 package com.yavin.parcelonmap.ui.routebuilder
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,10 +34,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import com.yavin.parcelonmap.ui.R
 import com.yavin.parcelonmap.ui.parcel.map.ParcelMapPointUiModel
 import com.yavin.parcelonmap.ui.parcel.map.ParcelRouteMap
 import com.yavin.parcelonmap.ui.parcel.map.RouteMapEditing
+import com.yavin.parcelonmap.ui.parcel.map.MapPanelSurface
+import com.yavin.parcelonmap.ui.parcel.map.rememberMapPanelBackdrop
+import com.yavin.parcelonmap.ui.theme.ParcelOnMapTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +59,7 @@ fun RouteBuilderScreen(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val backdrop = rememberMapPanelBackdrop()
     val mapPoints = remember(state.points) {
         state.points.mapIndexed { index, point ->
             ParcelMapPointUiModel(
@@ -69,17 +74,20 @@ fun RouteBuilderScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.route_builder_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_content_description))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+            MapPanelSurface(backdrop = backdrop) {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.route_builder_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_content_description))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    )
                 )
-            )
+            }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
@@ -90,6 +98,7 @@ fun RouteBuilderScreen(
                 onCameraPositionChanged = onCameraChanged,
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
+                backdrop = backdrop,
                 editing = RouteMapEditing(
                     enabled = !state.replay.isRunning,
                     selectedPointIndex = state.points.indexOfFirst { it.id == state.selectedPointId }
@@ -101,10 +110,10 @@ fun RouteBuilderScreen(
                 if (!state.replay.isRunning) {
                     Crosshair(Modifier.align(Alignment.Center))
                 }
-                Surface(
+                MapPanelSurface(
+                    backdrop = backdrop,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                    shape = MaterialTheme.shapes.large,
-                    tonalElevation = 4.dp
+                    shape = MaterialTheme.shapes.large
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -182,5 +191,34 @@ private fun Crosshair(modifier: Modifier = Modifier) {
             drawLine(stroke, Offset(center.x, center.y - length), Offset(center.x, center.y - radius), width)
             drawLine(stroke, Offset(center.x, center.y + radius), Offset(center.x, center.y + length), width)
         }
+    }
+}
+
+@Preview(name = "Route builder — light", showBackground = true)
+@Preview(name = "Route builder — dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RouteBuilderScreenPreview() {
+    ParcelOnMapTheme {
+        RouteBuilderScreen(
+            state = RouteBuilderUiState(
+                points = listOf(
+                    RouteBuilderPoint(1, 47.49, 19.04, "Depot"),
+                    RouteBuilderPoint(2, 47.50, 19.05, "Sorting center"),
+                    RouteBuilderPoint(3, 47.51, 19.07, "Destination")
+                ),
+                selectedPointId = 2,
+                isMapReady = true
+            ),
+            onBackClick = {},
+            onCameraChanged = { _, _, _, _, _ -> },
+            onAimChanged = { _, _, _, _ -> },
+            onAddPoint = {},
+            onDeletePoint = {},
+            onEditLabel = {},
+            onLabelChanged = {},
+            onSaveLabel = {},
+            onDismissLabel = {},
+            onPlay = {}
+        )
     }
 }

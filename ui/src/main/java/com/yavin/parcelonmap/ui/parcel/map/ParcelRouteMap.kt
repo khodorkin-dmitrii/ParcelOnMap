@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.createBitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +43,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.hypot
 import kotlin.math.ceil
+import com.yavin.parcelonmap.ui.R
 
 data class RouteMapEditing(
     val enabled: Boolean,
@@ -58,9 +65,20 @@ fun ParcelRouteMap(
     ) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    editing: RouteMapEditing? = null
+    editing: RouteMapEditing? = null,
+    backdrop: MapPanelBackdrop? = null
 ) {
     if (points.isEmpty() && editing == null) {
+        return
+    }
+
+    if (LocalInspectionMode.current) {
+        Image(
+            painter = painterResource(R.drawable.map_preview),
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
         return
     }
 
@@ -231,7 +249,7 @@ fun ParcelRouteMap(
     }
 
     GoogleMap(
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { backdrop?.mapBounds = it.boundsInRoot() },
         cameraPositionState = cameraPositionState,
         googleMapOptionsFactory = googleMapOptionsFactory,
         contentPadding = contentPadding,
@@ -245,6 +263,16 @@ fun ParcelRouteMap(
             mapToolbarEnabled = false
         )
     ) {
+        if (backdrop != null) {
+            MapPanelBackdropEffect(
+                backdrop = backdrop,
+                mapLoaded = mapLoaded,
+                camera = cameraPositionState,
+                points = points,
+                replay = replayState,
+                selectedPointIndex = editing?.selectedPointIndex
+            )
+        }
         points.forEachIndexed { index, point ->
             val isSelected = editing?.selectedPointIndex == index
             val editorIcon = if (editing != null) {
