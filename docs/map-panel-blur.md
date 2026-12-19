@@ -1,5 +1,7 @@
 # Blur панелей карты
 
+Объяснение устройства панелей и сравнение с обычной прозрачностью — в [отдельном документе](map-panel-blur-explained.md).
+
 В `ParcelMapScreen` размывается фон верхней панели и карточки статуса; в `RouteBuilderScreen` — верхней панели и нижней панели действий. Текст и кнопки остаются отдельным чётким слоем. Поверх размытия рисуется заливка темы с alpha 0.68. В тёмной теме она немного светлее: `lerp(surface, surfaceContainerHigh, 0.35f)`; основной текст панели белый для контраста. Светлая тема сохраняет `surface` / `onSurface`. Первоначальная alpha 0.88 почти скрывала эффект и была уменьшена после проверки на устройстве с API 37.
 
 `MapPanelSurface` использует Progressive Blur из существующего Compose 1.13.1. Google Maps рисуется отдельно от обычного Compose-контента, поэтому источником фона служит `GoogleMap.snapshot`, а не захват composable. Один уменьшенный снимок карты разделяется между панелями; его координаты совмещаются с экраном через bounds в корневой системе координат. Снимки не сохраняются и не отправляются наружу.
@@ -42,6 +44,6 @@ WHERE upid IN (SELECT upid FROM process WHERE name = 'com.yavin.parcelonmap');
 
 Историческое падение `AppSettingsRepositoryTest.corrupted preferences recover and allow saving a new theme` было вызвано заменой файла через Android `FileStorage` в JVM на Windows. Теперь тест использует реальный `OkioStorage` и дополнительно проверяет несколько записей и чтение сохранённого файла. Код хранилища Android-приложения не менялся; подробности — в [отчёте исправления](datastore-windows-tests.md). Также ранее перезапущен старый Gradle daemon, ссылавшийся на удалённый JBR прежней IDE; новый daemon использует JDK 21 из toolchain.
 
-Исходные обновления Compose и миграция Kotlin/DSL отправлены в origin/master commit `e556669` до начала этой задачи. Изменения Blur оставлены локально.
+Исходные обновления Compose и миграция Kotlin/DSL отправлены в origin/master commit `e556669`. Изменения Blur и превью отправлены в commit `7928d83`; исправление теста DataStore — в `f99191a`.
 
 Документация: [Compose Blur](https://developer.android.com/develop/ui/compose/graphics/blur/overview), [Maps Compose MapEffect](https://googlemaps.github.io/android-maps-compose/maps-compose/com.google.maps.android.compose/-map-effect.html).
