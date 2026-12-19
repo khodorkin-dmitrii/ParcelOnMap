@@ -17,7 +17,8 @@ import com.yavin.parcelonmap.ui.settings.SettingsScreen
 fun SettingsRoute(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    labAction: @Composable () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -43,6 +44,7 @@ fun SettingsRoute(
         onThemeModeClick = viewModel::onThemeModeSelected,
         onLoadSampleDataClick = viewModel::onLoadSampleDataClick,
         onBackClick = onBackClick,
-        modifier = modifier
+        modifier = modifier,
+        labAction = labAction
     )
 }

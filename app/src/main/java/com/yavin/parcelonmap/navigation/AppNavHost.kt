@@ -12,12 +12,18 @@ import com.yavin.parcelonmap.presentation.list.ParcelListRoute
 import com.yavin.parcelonmap.presentation.map.ParcelMapRoute
 import com.yavin.parcelonmap.presentation.settings.SettingsRoute
 import com.yavin.parcelonmap.presentation.routebuilder.RouteBuilderRoute
+import com.yavin.parcelonmap.blurlab.BLUR_LAB_AVAILABLE
+import com.yavin.parcelonmap.blurlab.BlurLabAction
+import com.yavin.parcelonmap.blurlab.BlurLabDestination
 
 @Composable
 fun AppNavHost(
     modifier: Modifier = Modifier
 ) {
     val backStack = rememberNavBackStack(AppRoute.ParcelList)
+    val openLab: (AppRoute) -> Unit = { route ->
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
 
     NavDisplay(
         backStack = backStack,
@@ -57,7 +63,8 @@ fun AppNavHost(
 
             entry<AppRoute.Settings> {
                 SettingsRoute(
-                    onBackClick = { backStack.removeLastOrNull() }
+                    onBackClick = { backStack.removeLastOrNull() },
+                    labAction = { BlurLabAction { openLab(AppRoute.BlurLabHome) } }
                 )
             }
 
@@ -69,6 +76,23 @@ fun AppNavHost(
 
             entry<AppRoute.RouteBuilder> {
                 RouteBuilderRoute(onBackClick = { backStack.removeLastOrNull() })
+            }
+            if (BLUR_LAB_AVAILABLE) {
+                entry<AppRoute.BlurLabHome> {
+                    BlurLabDestination("home", "", false, { backStack.removeLastOrNull() }, openLab)
+                }
+                entry<AppRoute.BlurLabImage> { route ->
+                    BlurLabDestination("image", route.preset, route.benchmark, { backStack.removeLastOrNull() }, openLab)
+                }
+                entry<AppRoute.BlurLabList> { route ->
+                    BlurLabDestination("list", route.preset, route.benchmark, { backStack.removeLastOrNull() }, openLab)
+                }
+                entry<AppRoute.BlurLabMap> { route ->
+                    BlurLabDestination("map", route.preset, route.benchmark, { backStack.removeLastOrNull() }, openLab)
+                }
+                entry<AppRoute.BlurLabCalibration> { route ->
+                    BlurLabDestination("calibration", route.preset, route.benchmark, { backStack.removeLastOrNull() }, openLab)
+                }
             }
         }
     )

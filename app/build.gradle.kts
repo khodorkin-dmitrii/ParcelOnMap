@@ -42,6 +42,16 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+    sourceSets {
+        getByName("debug").kotlin.directories += "src/blurLab/java"
+        getByName("benchmark").kotlin.directories += "src/blurLab/java"
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

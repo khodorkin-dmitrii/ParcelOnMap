@@ -23,6 +23,18 @@ android {
     buildFeatures {
         compose = true
     }
+
+    buildTypes {
+        create("benchmark") {
+            initWith(getByName("release"))
+        }
+    }
+    sourceSets {
+        getByName("debug").kotlin.directories += "src/blurLab/java"
+        getByName("debug").res.directories += "src/blurLab/res"
+        getByName("benchmark").kotlin.directories += "src/blurLab/java"
+        getByName("benchmark").res.directories += "src/blurLab/res"
+    }
 }
 
 kotlin {

@@ -48,7 +48,8 @@ fun SettingsScreen(
     onThemeModeClick: (AppThemeMode) -> Unit,
     onLoadSampleDataClick: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labAction: @Composable () -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -64,7 +65,8 @@ fun SettingsScreen(
                             contentDescription = stringResource(R.string.back_content_description)
                         )
                     }
-                }
+                },
+                actions = { labAction() }
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
