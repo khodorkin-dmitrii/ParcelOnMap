@@ -6,6 +6,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -14,7 +17,7 @@ internal fun BlurLabSettingsSheet(
     screen: LabScreen, config: BlurLabConfig, onChange: (BlurLabConfig) -> Unit,
     onDismiss: () -> Unit, onReset: () -> Unit, extra: @Composable ColumnScope.() -> Unit = {}
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("blur_lab_settings").semantics { testTagsAsResourceId = true }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Experiment settings", style = MaterialTheme.typography.titleLarge)
             val limitation = config.limitation(screen) ?: blurSupport(config.algorithm)
@@ -63,28 +66,33 @@ internal fun BlurLabSettingsSheet(
 internal fun <T> LabChoice(label: String, value: T, values: List<T>, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("$label: $value") }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            values.forEach { option -> DropdownMenuItem(text = { Text(option.toString()) }, onClick = { expanded = false; onSelect(option) }) }
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().testTag(labControlTag("choice", label))) { Text("$label: $value") }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+            values.forEach { option -> DropdownMenuItem(text = { Text(option.toString()) }, modifier = Modifier.testTag(labControlTag("option", option.toString())), onClick = { expanded = false; onSelect(option) }) }
         }
     }
 }
 
 @Composable
 internal fun LabSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, onChange: (Float) -> Unit) {
-    val state = remember(range) { SliderState(value = value, trackRange = range) }
+    // Reproducible settings across display densities: whole dp/px, or 0.01 for alpha.
+    val steps = if (unit.isEmpty()) 99 else (range.endInclusive - range.start).toInt().minus(1).coerceAtLeast(0)
+    val state = remember(range, steps) { SliderState(value = value, steps = steps, trackRange = range) }
     SideEffect { state.value = value }
     Text("$label: %.2f %s".format(value, unit), style = MaterialTheme.typography.labelLarge)
-    Slider(state = state, onValueChange = { state.value = it; onChange(it) })
+    Slider(state = state, onValueChange = { state.value = it; onChange(it) }, modifier = Modifier.testTag(labControlTag("slider", label)))
 }
 
 @Composable
 internal fun LabSwitch(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f).padding(top = 12.dp))
-        Switch(value, onCheckedChange = onChange)
+        Switch(value, onCheckedChange = onChange, modifier = Modifier.testTag(labControlTag("switch", label)))
     }
 }
+
+private fun labControlTag(kind: String, label: String): String =
+    "blur_lab_${kind}_" + label.lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
 @Composable
 internal fun ColumnScope.LabScreenSettings(screen: LabScreen, config: BlurLabConfig, onChange: (BlurLabConfig) -> Unit) {

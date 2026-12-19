@@ -92,9 +92,12 @@ internal fun Modifier.recordLabBackground(
     invalidation: () -> Unit,
     recordOverride: (DrawScope.() -> Unit)? = null
 ): Modifier = onPlaced { backdrop.coordinates = it }.drawWithContent {
+    val resized = backdrop.size != size
     backdrop.size = size
     if (layer == null) {
         drawContent()
+        // Effect layers can draw before the source's first draw. Wake static replays once sized.
+        if (resized) backdrop.changed()
     } else {
         invalidation()
         labTrace(config.tracing, "layerRecord") {

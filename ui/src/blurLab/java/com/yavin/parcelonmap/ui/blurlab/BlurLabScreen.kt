@@ -11,13 +11,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
@@ -61,7 +67,9 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
     val backdrop = remember(clock.generation, preset.id) { LabBackdrop() }
     val diagnostics = remember(clock.generation, preset.id) { LabDiagnostics() }
     val image = if (screen in listOf(LabScreen.Image, LabScreen.List)) rememberLabImage() else null
+    val hardware = LocalView.current.isHardwareAccelerated
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    val viewportCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var mapReady by remember { mutableStateOf(false) }
     val hasFrame by remember(backdrop) { derivedStateOf { backdrop.frame != null } }
     val ready = viewportSize.width > 0 && viewportSize.height > 0 && limitation == null && when (screen) {
@@ -77,7 +85,13 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
 
     // Source layers exist only in layer presets; baseline allocates no experimental GraphicsLayer.
     val layer = if (config.acquisition == Acquisition.GraphicsLayer && limitation == null) key(clock.generation, preset.id) { rememberGraphicsLayer() } else null
-    SideEffect { backdrop.layer = layer }
+    SideEffect {
+        backdrop.layer = layer
+        if (image != null) {
+            diagnostics.sourceWidth = image.width
+            diagnostics.sourceHeight = image.height
+        }
+    }
     val traceScenario = config.tracing
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (clock.playing && traceScenario) LaunchedEffect(clock.generation, lifecycle) {
@@ -91,30 +105,37 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
         controls = {
             TextButton(onClick = { if (ready) clock.playing = !clock.playing }, enabled = ready,
                 modifier = Modifier.testTag(if (clock.playing) "blur_lab_stop" else "blur_lab_start")) { Text(if (clock.playing) "Pause" else "Play") }
-            TextButton(onClick = ::restart) { Text("Restart") }
-            TextButton(onClick = { settings = true }) { Text("Settings") }
+            TextButton(onClick = ::restart, modifier = Modifier.testTag("blur_lab_restart")) { Text("Restart") }
+            TextButton(onClick = { settings = true }, modifier = Modifier.testTag("blur_lab_settings_open")) { Text("Settings") }
             Box {
-                TextButton(onClick = { presets = true }) { Text(if (custom) "Custom (${preset.id})" else preset.id) }
-                DropdownMenu(presets, onDismissRequest = { presets = false }, modifier = Modifier.heightIn(max = 400.dp)) {
+                TextButton(onClick = { presets = true }, modifier = Modifier.testTag("blur_lab_presets")) { Text(if (custom) "Custom (${preset.id})" else preset.id) }
+                DropdownMenu(presets, onDismissRequest = { presets = false }, modifier = Modifier.heightIn(max = 400.dp).semantics { testTagsAsResourceId = true }) {
                     BlurLabPresets.forScreen(screen).forEach { option ->
                         DropdownMenuItem(text = { Text("${option.id} · ${option.title}") }, modifier = Modifier.testTag("blur_lab_preset_${option.id}"),
                             onClick = { presets = false; applyPreset(option) })
                     }
                 }
             }
-            TextButton(onClick = { applyPreset(preset) }) { Text("Reset") }
-            TextButton(onClick = { hidden = true }) { Text("Hide") }
-            TextButton(onClick = { restart(); config = config.copy(diagnostics = false); runMode = LabRunMode.Benchmark }) { Text("Benchmark") }
+            TextButton(onClick = { applyPreset(preset) }, modifier = Modifier.testTag("blur_lab_reset")) { Text("Reset") }
+            TextButton(onClick = { hidden = true }, modifier = Modifier.testTag("blur_lab_hide")) { Text("Hide") }
+            TextButton(onClick = { restart(); config = config.copy(diagnostics = false); runMode = LabRunMode.Benchmark }, modifier = Modifier.testTag("blur_lab_benchmark")) { Text("Benchmark") }
         },
         hiddenControls = {
             // Reserved toolbar geometry stays identical. No controls enter the captured background.
             Box(Modifier.size(48.dp).testTag(if (clock.playing) "blur_lab_stop" else "blur_lab_start")
                 .semantics { contentDescription = if (clock.playing) "Pause scenario" else "Start scenario" }
                 .clickable(enabled = ready) { clock.playing = !clock.playing })
-            TextButton(onClick = { clock.playing = false; hidden = false; runMode = LabRunMode.Interactive }) { Text("Show controls") }
+            TextButton(onClick = { clock.playing = false; hidden = false; runMode = LabRunMode.Interactive }, modifier = Modifier.testTag("blur_lab_show")) { Text("Show controls") }
         }
     ) {
-        Box(Modifier.fillMaxSize().testTag("blur_lab_${screen.tag}").onSizeChanged { viewportSize = it }) {
+        Box(Modifier.fillMaxSize().clipToBounds().testTag("blur_lab_${screen.tag}")
+            .onPlaced { viewportCoordinates[0] = it }
+            .semantics {
+                val origin = viewportCoordinates[0]?.takeIf { it.isAttached }?.positionInWindow()
+                stateDescription = "${preset.id}; $runMode; $config"
+                contentDescription = "viewport=${viewportSize.width}x${viewportSize.height}; origin=${origin?.x},${origin?.y}; hardware=$hardware; mode=$runMode"
+            }
+            .onSizeChanged { viewportSize = it }) {
             if (limitation != null) {
                 Text("Unavailable: $limitation", Modifier.align(Alignment.Center).padding(24.dp), color = MaterialTheme.colorScheme.error)
             } else {
@@ -175,14 +196,19 @@ private fun LabDiagnosticsOverlay(id: String, custom: Boolean, config: BlurLabCo
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val multiplier = if (config.motion == MotionMode.Radius) 0.5f + 0.5f * kotlin.math.sin(clock.seconds).toFloat() else 1f
-                description = "Effective screen radius: U %.1f dp / P %.1f–%.1f dp\n".format(config.uniformDp * multiplier, config.startDp * multiplier, config.endDp * multiplier) + diagnostics.description()
+                val effective = when (config.algorithm) {
+                    BlurAlgorithm.None -> "Effective radius: none (no blur)"
+                    BlurAlgorithm.Uniform -> "Effective screen radius: %.1f dp".format(config.uniformDp * multiplier)
+                    BlurAlgorithm.Progressive -> "Effective screen radius: %.1f–%.1f dp".format(config.startDp * multiplier, config.endDp * multiplier)
+                }
+                description = "$effective\n" + diagnostics.description()
                 delay(500)
             }
         }
     }
-    Surface(modifier.padding(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) {
+    Surface(modifier.padding(12.dp).testTag("blur_lab_diagnostics"), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)) {
         Text("${if (custom) "Custom / " else ""}$id · ${config.algorithm}\n" +
-            "Uniform ${config.uniformDp} dp · progressive ${config.startDp}–${config.endDp} dp\n" +
+            "Configured U ${config.uniformDp} dp · P ${config.startDp}–${config.endDp} dp\n" +
             "Downsample ${config.downsample}x · overlay ${config.overlayAlpha}\n$description",
             Modifier.padding(8.dp), style = MaterialTheme.typography.labelSmall)
     }

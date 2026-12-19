@@ -127,7 +127,9 @@ internal fun CalibrationLabBackground(config: BlurLabConfig, clock: LabClock, ba
 private fun DrawScope.drawLabPattern(config: BlurLabConfig, seconds: Double, paint: Paint) {
     val cell = config.patternSizePx.coerceAtLeast(4f)
     val diagonal = if (config.motion == MotionMode.Combined) 1 / sqrt(2.0) else 1.0
-    val distance = (seconds * config.calibrationPxPerSecond * config.speed.multiplier * diagonal % (cell * 8)).toFloat()
+    val travel = seconds * config.calibrationPxPerSecond * config.speed.multiplier * diagonal
+    val distance = (travel % (cell * 8)).toFloat()
+    val worldCells = floor(travel / (cell * 8)).toInt() * 8
     val x = if (config.motion in listOf(MotionMode.Horizontal, MotionMode.Combined)) distance else 0f
     val y = if (config.motion in listOf(MotionMode.Vertical, MotionMode.Combined)) distance else 0f
     val a = if (config.alternateColors) Color(0xFF001C55) else Color.Black
@@ -144,7 +146,12 @@ private fun DrawScope.drawLabPattern(config: BlurLabConfig, seconds: Double, pai
                 Pattern.Checkerboard -> if ((row + col) % 2 == 0) drawRect(a, Offset(left, top), Size(cell, cell))
                 Pattern.Grid -> { drawLine(a, Offset(left, top), Offset(left + cell, top), 1f); drawLine(a, Offset(left, top), Offset(left, top + cell), 1f) }
                 Pattern.ColorBars -> drawRect(Color.hsv((col % 8) * 45f, 0.8f, 0.9f), Offset(left, top), Size(cell, cell))
-                Pattern.Detail -> { drawCircle(a, cell / 5, Offset(left + cell / 2, top + cell / 2)); drawIntoCanvas { it.nativeCanvas.drawText("${col % 8}:${row % 8}", left, top + 18, paint) } }
+                Pattern.Detail -> {
+                    drawCircle(a, cell / 5, Offset(left + cell / 2, top + cell / 2))
+                    val worldCol = col + if (config.motion in listOf(MotionMode.Horizontal, MotionMode.Combined)) worldCells else 0
+                    val worldRow = row + if (config.motion in listOf(MotionMode.Vertical, MotionMode.Combined)) worldCells else 0
+                    drawIntoCanvas { it.nativeCanvas.drawText("$worldCol:$worldRow", left, top + 18, paint) }
+                }
             }
         }
     }

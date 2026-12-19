@@ -79,11 +79,13 @@ internal fun MapLabBackground(
                 try {
                     lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                         var buffer: Bitmap? = null
+                        var lastSnapshotCamera: CameraPosition? = null
                         suspend fun capture() {
                             val c = latest
                             val started = labNow()
                             // Gate remains locked until callback, including when the caller is cancelled.
                             gate.lock()
+                            val requestedCamera = camera.position
                             val asyncId = LabAsyncTrace.begin(c.tracing, "snapshotAwait")
                             val closed = AtomicBoolean(false)
                             fun closeTrace() { if (closed.compareAndSet(false, true)) LabAsyncTrace.end(c.tracing, "snapshotAwait", asyncId) }
@@ -140,6 +142,7 @@ internal fun MapLabBackground(
                                         backdrop.frame = frame.asImageBitmap()
                                     }
                                 }
+                                lastSnapshotCamera = requestedCamera
                                 backdrop.prepared = true
                             } else backdrop.issue = "Snapshot unavailable. Restart to retry; no blur result is being claimed."
                             val elapsedMs = (labNow() - started) / 1_000_000
@@ -150,17 +153,19 @@ internal fun MapLabBackground(
                         // One preparation capture; paused scenarios do not keep polling Maps.
                         if (!backdrop.prepared) capture()
                         if (latest.idleOnly) {
-                            var captured = camera.position
                             snapshotFlow {
                                 if (camera.isMoving || clock.playing && latest.motion != MotionMode.Idle) null else camera.position
                             }.distinctUntilChanged().collect { position ->
-                                if (position != null && position != captured) { capture(); captured = position }
+                                if (position != null && position != lastSnapshotCamera) capture()
                             }
-                        } else snapshotFlow { clock.playing }.collectLatest { playing ->
+                        } else snapshotFlow {
+                            val playing = clock.playing
+                            playing to if (!playing && !camera.isMoving) camera.position else null
+                        }.collectLatest { (playing, settled) ->
                             if (playing) {
                                 if (latest.adaptive) snapshotFlow { camera.position }.conflate().collect { capture() }
                                 else while (isActive) capture()
-                            }
+                            } else if (settled != null && settled != lastSnapshotCamera) capture()
                         }
                     }
                 } finally { backdrop.frame = null }

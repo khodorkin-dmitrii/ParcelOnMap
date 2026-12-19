@@ -84,7 +84,8 @@ internal class LabDiagnostics {
         val age = if (drawnNs >= frameRequestNs && frameRequestNs != 0L) (drawnNs - frameRequestNs) / 1e6 else 0.0
         return "Requests $requested · callbacks $received · failures $failures\n" +
             "Session callbacks %.1f Hz (includes pauses)\n".format(rate) +
-            "Source %d×%d · frame %d×%d · panel layer %d×%d\n".format(sourceWidth, sourceHeight, frameWidth, frameHeight, layerWidth, layerHeight) +
+            "Bitmap input %d×%d · snapshot frame %d×%d\n".format(sourceWidth, sourceHeight, frameWidth, frameHeight) +
+            "Effect surface (local px) %d×%d\n".format(layerWidth, layerHeight) +
             "CPU request %.2f ms · processing %.2f ms\n".format(cpuRequestNs / 1e6, processingNs / 1e6) +
             "Draw − frame request %.1f ms (not source pixel age)".format(age)
     }
