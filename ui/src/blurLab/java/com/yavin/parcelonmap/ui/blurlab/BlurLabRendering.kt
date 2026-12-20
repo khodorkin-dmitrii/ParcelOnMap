@@ -173,7 +173,10 @@ private fun LabPanel(
     }
     // Three radii of overscan, followed by final shape clipping. Viewport edges still clamp.
     val paddingDp = if (config.samplingMarginDp >= 0f) config.samplingMarginDp else maxRadius * 3f
-    Box(modifier.onPlaced { coordinates[0] = it }.clip(RoundedCornerShape(config.cornerDp.dp))) {
+    Box(modifier.onPlaced {
+        coordinates[0] = it
+        diagnostics.panelWidth = it.size.width; diagnostics.panelHeight = it.size.height
+    }.clip(RoundedCornerShape(config.cornerDp.dp))) {
         if (replay) {
             Box(Modifier.matchParentSize()
                 .layout { measurable, constraints ->
@@ -210,6 +213,7 @@ private fun LabPanel(
                                             if (backdrop.frameSourceSize == IntSize(backdrop.size.width.toInt(), backdrop.size.height.toInt())) {
                                                 drawImage(image, dstSize = backdrop.frameSourceSize)
                                                 diagnostics.drawnNs = labNow()
+                                                diagnostics.measurement?.draw(diagnostics.frameRequestNs, diagnostics.drawnNs)
                                             }
                                         }
                                         else -> Unit

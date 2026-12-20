@@ -53,10 +53,11 @@ fun BlurLabHomeScreen(onBack: () -> Unit, onOpen: (LabScreen) -> Unit) {
 }
 
 @Composable
-fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, onBack: () -> Unit) {
+fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, onBack: () -> Unit,
+    automation: LabBenchmarkSession? = null) {
     val initial = remember(screen, initialPreset) { BlurLabPresets.find(screen, initialPreset) }
     var preset by remember(initial) { mutableStateOf(initial) }
-    var config by remember(initial) { mutableStateOf(initial.config) }
+    var config by remember(initial) { mutableStateOf(automation?.config ?: initial.config) }
     var runMode by remember(benchmark) { mutableStateOf(if (benchmark) LabRunMode.Benchmark else LabRunMode.Interactive) }
     var hidden by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
@@ -77,6 +78,22 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
         LabScreen.Map -> mapReady && (config.acquisition != Acquisition.MapSnapshot ||
             backdrop.prepared && (config.snapshotStage != SnapshotStage.Publish || hasFrame && backdrop.frameSourceSize == viewportSize))
         LabScreen.Calibration -> true
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    SideEffect {
+        automation?.bind(clock, diagnostics, ready, backdrop.issue) {
+            val origin = viewportCoordinates[0]?.takeIf { it.isAttached }?.positionInWindow()
+            automation.metadata(config, viewportSize, origin, hardware, density.density, ready, backdrop.issue)
+        }
+        diagnostics.measurement = automation?.samples
+    }
+    LaunchedEffect(automation?.resetGeneration) {
+        if (automation != null && automation.resetGeneration > 0) clock.restart()
+    }
+    fun toggleMotion() {
+        if (!ready) return
+        automation?.onToggle(!clock.playing)
+        clock.playing = !clock.playing
     }
     val custom = config != preset.config
     val scenarioId = if (custom) "custom_${config.toString().hashCode().toUInt().toString(16)}" else preset.id
@@ -103,7 +120,7 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
 
     BlurLabScaffold(screen.title, onBack, controlsVisible = !hidden && runMode == LabRunMode.Interactive,
         controls = {
-            TextButton(onClick = { if (ready) clock.playing = !clock.playing }, enabled = ready,
+            TextButton(onClick = ::toggleMotion, enabled = ready,
                 modifier = Modifier.testTag(if (clock.playing) "blur_lab_stop" else "blur_lab_start")) { Text(if (clock.playing) "Pause" else "Play") }
             TextButton(onClick = ::restart, modifier = Modifier.testTag("blur_lab_restart")) { Text("Restart") }
             TextButton(onClick = { settings = true }, modifier = Modifier.testTag("blur_lab_settings_open")) { Text("Settings") }
@@ -124,7 +141,7 @@ fun BlurLabScreen(screen: LabScreen, initialPreset: String, benchmark: Boolean, 
             // Reserved toolbar geometry stays identical. No controls enter the captured background.
             Box(Modifier.size(48.dp).testTag(if (clock.playing) "blur_lab_stop" else "blur_lab_start")
                 .semantics { contentDescription = if (clock.playing) "Pause scenario" else "Start scenario" }
-                .clickable(enabled = ready) { clock.playing = !clock.playing })
+                .clickable(enabled = ready, onClick = ::toggleMotion))
             TextButton(onClick = { clock.playing = false; hidden = false; runMode = LabRunMode.Interactive }, modifier = Modifier.testTag("blur_lab_show")) { Text("Show controls") }
         }
     ) {

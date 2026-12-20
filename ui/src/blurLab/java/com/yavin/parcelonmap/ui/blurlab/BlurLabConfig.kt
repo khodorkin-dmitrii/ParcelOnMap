@@ -39,6 +39,7 @@ data class BlurLabConfig(
     val offscreenControl: Boolean = false,
     val panelHeightDp: Float = 180f,
     val downsample: Int = 1,
+    val snapshotDownsample: Int = 0, // 0 preserves interactive shared-factor behavior.
     val motion: MotionMode = MotionMode.Horizontal,
     val speed: MotionSpeed = MotionSpeed.Normal,
     val complexity: ListComplexity = ListComplexity.Normal,

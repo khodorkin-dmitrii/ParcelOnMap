@@ -94,6 +94,7 @@ internal fun MapLabBackground(
                                     continuation.invokeOnCancellation { closeTrace() }
                                     diagnostics.requested++
                                     diagnostics.requestNs = labNow()
+                                    val sampleId = diagnostics.measurement?.request(diagnostics.requestNs) ?: -1
                                     val requestStart = labNow()
                                     val reusable = buffer?.takeIf { it.width == backdrop.size.width.toInt() && it.height == backdrop.size.height.toInt() }
                                     try {
@@ -103,6 +104,7 @@ internal fun MapLabBackground(
                                                 gate.unlock()
                                                 if (continuation.isActive) {
                                                     diagnostics.callbackNs = labNow()
+                                                    diagnostics.measurement?.callback(sampleId, diagnostics.callbackNs, result != null)
                                                     if (diagnostics.firstCallbackNs == 0L) diagnostics.firstCallbackNs = diagnostics.callbackNs
                                                     diagnostics.received++
                                                     if (result == null) diagnostics.failures++
@@ -111,8 +113,10 @@ internal fun MapLabBackground(
                                             }, reusable)
                                         }
                                         diagnostics.cpuRequestNs = labNow() - requestStart
+                                        diagnostics.measurement?.requestDuration(sampleId, diagnostics.cpuRequestNs)
                                     } catch (error: RuntimeException) {
                                         closeTrace(); gate.unlock(); diagnostics.failures++
+                                        diagnostics.measurement?.callback(sampleId, labNow(), false)
                                         if (continuation.isActive) continuation.resume(null)
                                     }
                                 }
@@ -126,18 +130,21 @@ internal fun MapLabBackground(
                                     val frame = withContext(Dispatchers.Default) {
                                         labTrace(c.tracing, "bitmapScale") {
                                             val scale = (512f / maxOf(bitmap.width, bitmap.height)).coerceAtMost(1f)
-                                            val width = if (c.productionSnapshotCap) (bitmap.width * scale).roundToInt().coerceAtLeast(1) else downsampledSize(bitmap.width, c.downsample)
-                                            val height = if (c.productionSnapshotCap) (bitmap.height * scale).roundToInt().coerceAtLeast(1) else downsampledSize(bitmap.height, c.downsample)
+                                            val factor = c.snapshotDownsample.takeIf { it > 0 } ?: c.downsample
+                                            val width = if (c.productionSnapshotCap) (bitmap.width * scale).roundToInt().coerceAtLeast(1) else downsampledSize(bitmap.width, factor)
+                                            val height = if (c.productionSnapshotCap) (bitmap.height * scale).roundToInt().coerceAtLeast(1) else downsampledSize(bitmap.height, factor)
                                             val scaled = bitmap.scale(width, height, true)
                                             if (scaled === bitmap) bitmap.copy(Bitmap.Config.ARGB_8888, false) else scaled
                                         }
                                     }
                                     diagnostics.processingNs = labNow() - processingStart
+                                    diagnostics.measurement?.processed(diagnostics.requestNs, processingStart, labNow())
                                     diagnostics.frameWidth = frame.width; diagnostics.frameHeight = frame.height
                                     if (c.snapshotStage == SnapshotStage.Publish) labTrace(c.tracing, "framePublish") {
                                         diagnostics.frameRequestNs = diagnostics.requestNs
                                         diagnostics.frameCallbackNs = diagnostics.callbackNs
                                         diagnostics.publishedNs = labNow()
+                                        diagnostics.measurement?.publish(diagnostics.requestNs, diagnostics.publishedNs)
                                         backdrop.frameSourceSize = androidx.compose.ui.unit.IntSize(bitmap.width, bitmap.height)
                                         backdrop.frame = frame.asImageBitmap()
                                     }

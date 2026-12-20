@@ -26,4 +26,5 @@ rootProject.name = "ParcelOnMap"
 include(":app")
 include(":ui")
 include(":data")
+include(":macrobenchmark")
  

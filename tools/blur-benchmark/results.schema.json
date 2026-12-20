@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Blur benchmark processed results (raw Macrobenchmark JSON is separate)",
+  "type": "object",
+  "required": ["schemaVersion", "run", "iterations", "scenarios", "comparisons"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "run": {"type": "object", "required": ["kind", "scenarios", "durationSeconds"],
+      "properties": {"kind": {"enum": ["SMOKE", "FULL"]}}},
+    "iterations": {"type": "array", "items": {
+      "type": "object", "required": ["scenarioId", "iteration", "status", "metrics", "warnings"],
+      "properties": {
+        "scenarioId": {"type": "string"},
+        "iteration": {"type": "integer", "minimum": 1},
+        "status": {"enum": ["PENDING", "RUNNING", "COMPLETED", "FAILED", "INVALID"]},
+        "durationMs": {"type": ["number", "null"]},
+        "metrics": {"type": ["object", "null"], "properties": {
+          "frameDurationCpuMs": {"$ref": "#/$defs/distribution"},
+          "frameOverrunMs": {"$ref": "#/$defs/distribution"},
+          "presentedFps": {"type": ["number", "null"]},
+          "gpuDurationP95Ms": {"type": ["number", "null"]},
+          "jankPercent": {"type": ["number", "null"]}
+        }},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "provenance": {"type": "object"},
+        "artifacts": {"type": "string"}
+      }
+    }},
+    "scenarios": {"type": "object"},
+    "comparisons": {"type": "array"}
+  },
+  "$defs": {
+    "distribution": {
+      "type": "object", "required": ["frames", "p50", "p90", "p95", "p99"],
+      "properties": {
+        "frames": {"type": "array", "items": {"type": "number"}},
+        "p50": {"type": ["number", "null"]}, "p90": {"type": ["number", "null"]},
+        "p95": {"type": ["number", "null"]}, "p99": {"type": ["number", "null"]}
+      }
+    }
+  }
+}

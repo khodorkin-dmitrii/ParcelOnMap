@@ -61,6 +61,7 @@ internal fun labNow(): Long = SystemClock.elapsedRealtimeNanos()
 
 /** Plain counters: draw/capture updates do not trigger UI recomposition. */
 internal class LabDiagnostics {
+    var measurement: LabSnapshotSamples? = null
     var requested = 0L
     var received = 0L
     var failures = 0L
@@ -76,6 +77,8 @@ internal class LabDiagnostics {
     var frameHeight = 0
     var layerWidth = 0
     var layerHeight = 0
+    var panelWidth = 0
+    var panelHeight = 0
     var processingNs = 0L
     var cpuRequestNs = 0L
     var firstCallbackNs = 0L
