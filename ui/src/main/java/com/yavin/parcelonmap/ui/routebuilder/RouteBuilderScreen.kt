@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,8 +40,6 @@ import com.yavin.parcelonmap.ui.R
 import com.yavin.parcelonmap.ui.parcel.map.ParcelMapPointUiModel
 import com.yavin.parcelonmap.ui.parcel.map.ParcelRouteMap
 import com.yavin.parcelonmap.ui.parcel.map.RouteMapEditing
-import com.yavin.parcelonmap.ui.parcel.map.MapPanelSurface
-import com.yavin.parcelonmap.ui.parcel.map.rememberMapPanelBackdrop
 import com.yavin.parcelonmap.ui.theme.ParcelOnMapTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,7 +58,6 @@ fun RouteBuilderScreen(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backdrop = rememberMapPanelBackdrop()
     val mapPoints = remember(state.points) {
         state.points.mapIndexed { index, point ->
             ParcelMapPointUiModel(
@@ -74,20 +72,17 @@ fun RouteBuilderScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            MapPanelSurface(backdrop = backdrop) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.route_builder_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_content_description))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    )
+            TopAppBar(
+                title = { Text(stringResource(R.string.route_builder_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_content_description))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                 )
-            }
+            )
         }
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
@@ -98,7 +93,6 @@ fun RouteBuilderScreen(
                 onCameraPositionChanged = onCameraChanged,
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
-                backdrop = backdrop,
                 editing = RouteMapEditing(
                     enabled = !state.replay.isRunning,
                     selectedPointIndex = state.points.indexOfFirst { it.id == state.selectedPointId }
@@ -110,8 +104,7 @@ fun RouteBuilderScreen(
                 if (!state.replay.isRunning) {
                     Crosshair(Modifier.align(Alignment.Center))
                 }
-                MapPanelSurface(
-                    backdrop = backdrop,
+                Surface(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
                     shape = MaterialTheme.shapes.large
                 ) {

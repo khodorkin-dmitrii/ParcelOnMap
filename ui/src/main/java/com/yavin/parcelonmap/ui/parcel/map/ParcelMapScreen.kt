@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -73,8 +74,7 @@ fun ParcelMapScreen(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backdrop = rememberMapPanelBackdrop()
-    val topAppBarColor = Color.Transparent
+    val topAppBarColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
     val topAppBarContentColor = MaterialTheme.colorScheme.onSurface
     val replayState = state.replayState
 
@@ -82,42 +82,40 @@ fun ParcelMapScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            MapPanelSurface(backdrop = backdrop) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = if (state.hasError) {
-                                stringResource(R.string.parcel_route_title)
-                            } else {
-                                state.trackingNumber
-                            }
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (state.hasError) {
+                            stringResource(R.string.parcel_route_title)
+                        } else {
+                            state.trackingNumber
+                        }
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = topAppBarColor,
+                    scrolledContainerColor = topAppBarColor,
+                    navigationIconContentColor = topAppBarContentColor,
+                    titleContentColor = topAppBarContentColor,
+                    actionIconContentColor = topAppBarContentColor
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.back_content_description)
                         )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = topAppBarColor,
-                        scrolledContainerColor = topAppBarColor,
-                        navigationIconContentColor = topAppBarContentColor,
-                        titleContentColor = topAppBarContentColor,
-                        actionIconContentColor = topAppBarContentColor
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = stringResource(R.string.back_content_description)
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.settings_content_description)
-                            )
-                        }
                     }
-                )
-            }
+                },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.settings_content_description)
+                        )
+                    }
+                }
+            )
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -128,17 +126,17 @@ fun ParcelMapScreen(
                     cameraState = state.cameraState,
                     onCameraPositionChanged = onCameraPositionChanged,
                     contentPadding = innerPadding,
-                    modifier = Modifier.fillMaxSize(),
-                    backdrop = backdrop
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            MapPanelSurface(
-                backdrop = backdrop,
+            Surface(
                 modifier = Modifier
                     .padding(innerPadding)
                     .padding(8.dp),
-                shape = CardDefaults.shape
+                shape = CardDefaults.shape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 Column(
                     modifier = Modifier.padding(8.dp),

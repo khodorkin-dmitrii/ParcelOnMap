@@ -17,8 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -65,8 +63,7 @@ fun ParcelRouteMap(
     ) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    editing: RouteMapEditing? = null,
-    backdrop: MapPanelBackdrop? = null
+    editing: RouteMapEditing? = null
 ) {
     if (points.isEmpty() && editing == null) {
         return
@@ -249,7 +246,7 @@ fun ParcelRouteMap(
     }
 
     GoogleMap(
-        modifier = modifier.onGloballyPositioned { backdrop?.mapBounds = it.boundsInRoot() },
+        modifier = modifier,
         cameraPositionState = cameraPositionState,
         googleMapOptionsFactory = googleMapOptionsFactory,
         contentPadding = contentPadding,
@@ -263,16 +260,6 @@ fun ParcelRouteMap(
             mapToolbarEnabled = false
         )
     ) {
-        if (backdrop != null) {
-            MapPanelBackdropEffect(
-                backdrop = backdrop,
-                mapLoaded = mapLoaded,
-                camera = cameraPositionState,
-                points = points,
-                replay = replayState,
-                selectedPointIndex = editing?.selectedPointIndex
-            )
-        }
         points.forEachIndexed { index, point ->
             val isSelected = editing?.selectedPointIndex == index
             val editorIcon = if (editing != null) {
