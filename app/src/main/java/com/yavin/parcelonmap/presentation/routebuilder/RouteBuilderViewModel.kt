@@ -62,6 +62,21 @@ class RouteBuilderViewModel internal constructor(private val nowMillis: () -> Lo
         )
     }
 
+    fun movePoint(pointId: Long, offset: Int) {
+        val state = uiState.value
+        if (!state.canEdit || state.editingPointId != null || (offset != -1 && offset != 1)) return
+        val fromIndex = state.points.indexOfFirst { it.id == pointId }
+        val toIndex = fromIndex + offset
+        if (fromIndex < 0 || toIndex !in state.points.indices) return
+        val points = state.points.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        mutableState.value = state.copy(
+            points = points,
+            replay = ParcelRouteReplayState(runId = state.replay.runId)
+        )
+    }
+
     fun editLabel() {
         val state = uiState.value
         if (!state.canEdit) return

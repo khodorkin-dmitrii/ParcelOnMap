@@ -19,6 +19,7 @@ fun RouteBuilderRoute(
         onAimChanged = viewModel::onAimChanged,
         onAddPoint = viewModel::addPoint,
         onDeletePoint = viewModel::deletePoint,
+        onMovePoint = viewModel::movePoint,
         onEditLabel = viewModel::editLabel,
         onLabelChanged = viewModel::changeLabelDraft,
         onSaveLabel = viewModel::saveLabel,

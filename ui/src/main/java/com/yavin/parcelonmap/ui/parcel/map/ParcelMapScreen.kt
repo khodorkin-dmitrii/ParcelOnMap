@@ -74,7 +74,7 @@ fun ParcelMapScreen(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val topAppBarColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+    val topAppBarColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
     val topAppBarContentColor = MaterialTheme.colorScheme.onSurface
     val replayState = state.replayState
 
@@ -135,7 +135,7 @@ fun ParcelMapScreen(
                     .padding(innerPadding)
                     .padding(8.dp),
                 shape = CardDefaults.shape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 Column(

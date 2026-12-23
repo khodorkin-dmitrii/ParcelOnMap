@@ -65,6 +65,76 @@ class RouteBuilderViewModelTest {
     }
 
     @Test
+    fun `moving points preserves identity coordinates labels and selection`() {
+        val vm = RouteBuilderViewModel()
+        repeat(3) { index ->
+            vm.onAimChanged(index.toDouble(), 20.0, null, false)
+            vm.addPoint()
+        }
+        vm.editLabel()
+        vm.changeLabelDraft("Destination")
+        vm.saveLabel()
+        val original = vm.uiState.value.points
+        val selectedId = vm.uiState.value.selectedPointId
+
+        vm.movePoint(original[2].id, -1)
+        assertEquals(listOf(original[0], original[2], original[1]), vm.uiState.value.points)
+        assertEquals(selectedId, vm.uiState.value.selectedPointId)
+        vm.movePoint(original[2].id, -1)
+        assertEquals(listOf(original[2], original[0], original[1]), vm.uiState.value.points)
+        vm.movePoint(original[2].id, 1)
+        assertEquals(listOf(original[0], original[2], original[1]), vm.uiState.value.points)
+    }
+
+    @Test
+    fun `moving ignores boundaries unknown ids invalid offsets and locked editing`() {
+        val vm = RouteBuilderViewModel()
+        vm.movePoint(0L, 1)
+        assertTrue(vm.uiState.value.points.isEmpty())
+        repeat(2) { index ->
+            vm.onAimChanged(index.toDouble(), 20.0, null, false)
+            vm.addPoint()
+        }
+        val original = vm.uiState.value.points
+        vm.movePoint(original.first().id, -1)
+        vm.movePoint(original.last().id, 1)
+        vm.movePoint(-1L, 1)
+        vm.movePoint(original.first().id, 0)
+        vm.movePoint(original.first().id, 2)
+        assertEquals(original, vm.uiState.value.points)
+        vm.editLabel()
+        vm.movePoint(original.first().id, 1)
+        assertEquals(original, vm.uiState.value.points)
+        vm.dismissLabel()
+        vm.onAimChanged(0.0, 20.0, 0, true)
+        vm.movePoint(original.first().id, 1)
+        assertEquals(original, vm.uiState.value.points)
+    }
+
+    @Test
+    fun `moving after replay resets playback and next replay uses reordered points`() = runTest {
+        val vm = RouteBuilderViewModel { testScheduler.currentTime }.also { store.put("builder", it) }
+        repeat(3) { index ->
+            vm.onAimChanged(index.toDouble(), 20.0, null, false)
+            vm.addPoint()
+        }
+        vm.play()
+        advanceUntilIdle()
+        val original = vm.uiState.value.points
+        vm.movePoint(original[2].id, -1)
+        assertEquals(ParcelRouteReplayPhase.Idle, vm.uiState.value.replay.phase)
+        assertTrue(vm.uiState.value.replay.showFullRoute)
+        assertEquals(1L, vm.uiState.value.replay.runId)
+        val reordered = listOf(original[0], original[2], original[1])
+        assertEquals(reordered, vm.uiState.value.points)
+        vm.play()
+        assertEquals(2L, vm.uiState.value.replay.runId)
+        advanceUntilIdle()
+        assertEquals(reordered, vm.uiState.value.points)
+        assertEquals(ParcelRouteReplayPhase.Finished, vm.uiState.value.replay.phase)
+    }
+
+    @Test
     fun `replay requires two points locks mutations traverses in order and can run again`() = runTest {
         val vm = RouteBuilderViewModel { testScheduler.currentTime }.also { store.put("builder", it) }
         vm.onAimChanged(1.0, 20.0, null, false)
@@ -82,6 +152,7 @@ class RouteBuilderViewModelTest {
         vm.editLabel()
         vm.changeLabelDraft("Blocked")
         vm.saveLabel()
+        vm.movePoint(points.first().id, 1)
         vm.onAimChanged(50.0, 30.0, null, false)
         vm.addPoint()
         vm.play()
