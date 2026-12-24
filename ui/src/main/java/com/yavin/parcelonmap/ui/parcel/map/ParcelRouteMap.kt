@@ -29,6 +29,8 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.ButtCap
+import com.google.android.gms.maps.model.CustomCap
 import com.google.maps.android.SphericalUtil
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
@@ -276,23 +278,47 @@ fun ParcelRouteMap(
             )
         }
 
+        val replayHeadCap = if (editing != null && replayState.isRunning) replayHeadCap() else null
         if (routePath.size > 1) {
             Polyline(
                 points = routePath,
-                geodesic = true
+                geodesic = true,
+                width = RouteLineWidthPx,
+                endCap = replayHeadCap ?: ButtCap()
             )
         }
 
-        if (editing != null && replayState.isRunning && routePath.isNotEmpty()) {
+        // Before drawing starts there is no line to carry its end cap yet.
+        if (replayHeadCap != null && routePath.size == 1) {
             val movingMarkerState = remember { MarkerState(position = routePath.last()) }
                 .apply { position = routePath.last() }
             Marker(
                 state = movingMarkerState,
                 title = null,
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN),
+                icon = replayHeadCap.bitmapDescriptor,
+                anchor = Offset(0.5f, 0.5f),
+                flat = true,
                 onClick = { true }
             )
         }
+    }
+}
+
+@Composable
+private fun replayHeadCap(): CustomCap {
+    val density = LocalDensity.current.density
+    return remember(density) {
+        val diameter = (16 * density).toInt().coerceAtLeast(1)
+        val bitmap = createBitmap(diameter, diameter)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val center = diameter / 2f
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawCircle(center, center, center, paint)
+        paint.color = 0xFF34A853.toInt()
+        canvas.drawCircle(center, center, (center - 2 * density).coerceAtLeast(0f), paint)
+        // Match the stroke width so the cap keeps the bitmap's native size.
+        CustomCap(BitmapDescriptorFactory.fromBitmap(bitmap), RouteLineWidthPx)
     }
 }
 
@@ -358,6 +384,7 @@ private data class NumberedMarkerIcon(
 )
 
 private const val SinglePointCameraZoom = 7f
+private const val RouteLineWidthPx = 10f
 private const val MinRouteCameraZoom = 2f
 private const val MaxRouteCameraZoom = 12f
 private const val RouteSegmentAnimationDurationMillis = 3000L

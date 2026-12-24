@@ -47,9 +47,10 @@
     <string name="route_crosshair">Route point crosshair</string>
     <string name="route_reorder_points">Reorder points · %1$d</string>
     <string name="route_points_order">Point order</string>
-    <string name="route_points_order_hint">The route connects points from top to bottom.</string>
+    <string name="route_points_order_hint">Drag the handles to reorder points. The route follows this order.</string>
     <string name="route_point_unlabeled">Unlabeled point</string>
     <string name="route_move_point_up">Move point %1$d up</string>
     <string name="route_move_point_down">Move point %1$d down</string>
+    <string name="route_drag_point">Drag to reorder point %1$d</string>
     <string name="route_points_done">Done</string>
 </resources>
