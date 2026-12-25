@@ -65,7 +65,9 @@ fun ParcelRouteMap(
     ) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    editing: RouteMapEditing? = null
+    editing: RouteMapEditing? = null,
+    cameraMoveRequest: ParcelMapCameraMoveRequest? = null,
+    onCameraMoveHandled: (Long) -> Unit = {}
 ) {
     if (points.isEmpty() && editing == null) {
         return
@@ -115,6 +117,20 @@ fun ParcelRouteMap(
     val currentEditing by rememberUpdatedState(editing)
     val selectionRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
     var mapLoaded by remember { mutableStateOf(false) }
+    val currentOnCameraMoveHandled by rememberUpdatedState(onCameraMoveHandled)
+
+    LaunchedEffect(cameraMoveRequest?.id, isCameraReadyToObserve, mapLoaded) {
+        val request = cameraMoveRequest ?: return@LaunchedEffect
+        if (!isCameraReadyToObserve || !mapLoaded) return@LaunchedEffect
+        try {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newCameraPosition(request.camera.toCameraPosition()),
+                durationMs = 600
+            )
+        } finally {
+            currentOnCameraMoveHandled(request.id)
+        }
+    }
 
     LaunchedEffect(cameraPositionState, coordinates, mapLoaded, selectionRadiusPx) {
         if (!mapLoaded || currentEditing == null) return@LaunchedEffect

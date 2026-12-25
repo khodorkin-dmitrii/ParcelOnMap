@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -67,6 +69,10 @@ fun RouteBuilderScreen(
     onSaveLabel: () -> Unit,
     onDismissLabel: () -> Unit,
     onPlay: () -> Unit,
+    onMyLocationClick: () -> Unit = {},
+    isLocating: Boolean = false,
+    onCameraMoveHandled: (Long) -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPointOrder by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +114,8 @@ fun RouteBuilderScreen(
                 onCameraPositionChanged = onCameraChanged,
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
+                cameraMoveRequest = state.cameraMoveRequest,
+                onCameraMoveHandled = onCameraMoveHandled,
                 editing = RouteMapEditing(
                     enabled = !state.replay.isRunning && !isPointDragging,
                     selectedPointIndex = state.points.indexOfFirst { it.id == state.selectedPointId }
@@ -120,40 +128,63 @@ fun RouteBuilderScreen(
                 if (!state.replay.isRunning && !showPointOrder) {
                     Crosshair(Modifier.align(Alignment.Center))
                 }
-                Surface(
+                Column(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AnimatedContent(
-                        targetState = showPointOrder,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.BottomCenter,
-                        transitionSpec = {
-                            (fadeIn(tween(durationMillis = 150, delayMillis = 90)) togetherWith
-                                fadeOut(tween(durationMillis = 90)))
-                                .using(SizeTransform { _, _ -> tween(durationMillis = 240) })
-                        },
-                        label = "Route builder panel"
-                    ) { isPointOrder ->
-                        if (isPointOrder) {
-                            RoutePointOrderPanel(
-                                points = state.points,
-                                canMove = state.canEdit,
-                                listMaxHeight = pointListMaxHeight,
-                                onMovePoint = onMovePoint,
-                                onDraggingChanged = { isPointDragging = it },
-                                onDone = { showPointOrder = false }
-                            )
-                        } else {
-                            RouteBuilderControlsPanel(
-                                state = state,
-                                onReorderPoints = { showPointOrder = true },
-                                onAddPoint = onAddPoint,
-                                onDeletePoint = onDeletePoint,
-                                onEditLabel = onEditLabel,
-                                onPlay = onPlay
-                            )
+                    snackbarHost()
+                    if (!showPointOrder && !state.replay.isRunning) {
+                        val locationDescription = stringResource(
+                            if (isLocating) R.string.route_location_loading else R.string.route_my_location
+                        )
+                        FilledTonalIconButton(
+                            onClick = onMyLocationClick,
+                            enabled = !isLocating && state.canEdit,
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = locationDescription }
+                        ) {
+                            if (isLocating) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.LocationOn, contentDescription = null)
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                    ) {
+                        AnimatedContent(
+                            targetState = showPointOrder,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.BottomCenter,
+                            transitionSpec = {
+                                (fadeIn(tween(durationMillis = 150, delayMillis = 90)) togetherWith
+                                    fadeOut(tween(durationMillis = 90)))
+                                    .using(SizeTransform { _, _ -> tween(durationMillis = 240) })
+                            },
+                            label = "Route builder panel"
+                        ) { isPointOrder ->
+                            if (isPointOrder) {
+                                RoutePointOrderPanel(
+                                    points = state.points,
+                                    canMove = state.canEdit && !isLocating,
+                                    listMaxHeight = pointListMaxHeight,
+                                    onMovePoint = onMovePoint,
+                                    onDraggingChanged = { isPointDragging = it },
+                                    onDone = { showPointOrder = false }
+                                )
+                            } else {
+                                RouteBuilderControlsPanel(
+                                    state = state,
+                                    enabled = !isLocating,
+                                    onReorderPoints = { showPointOrder = true },
+                                    onAddPoint = onAddPoint,
+                                    onDeletePoint = onDeletePoint,
+                                    onEditLabel = onEditLabel,
+                                    onPlay = onPlay
+                                )
+                            }
                         }
                     }
                 }
@@ -185,6 +216,7 @@ fun RouteBuilderScreen(
 @Composable
 private fun RouteBuilderControlsPanel(
     state: RouteBuilderUiState,
+    enabled: Boolean,
     onReorderPoints: () -> Unit,
     onAddPoint: () -> Unit,
     onDeletePoint: () -> Unit,
@@ -210,23 +242,23 @@ private fun RouteBuilderControlsPanel(
         ) {
             TextButton(
                 onClick = onReorderPoints,
-                enabled = !state.replay.isRunning && state.points.size >= 2
+                enabled = enabled && !state.replay.isRunning && state.points.size >= 2
             ) {
                 Text(stringResource(R.string.route_reorder_points, state.points.size))
             }
             if (state.selectedPoint != null) {
-                TextButton(onClick = onDeletePoint, enabled = state.canEdit) {
+                TextButton(onClick = onDeletePoint, enabled = enabled && state.canEdit) {
                     Text(stringResource(R.string.route_delete_point))
                 }
-                TextButton(onClick = onEditLabel, enabled = state.canEdit) {
+                TextButton(onClick = onEditLabel, enabled = enabled && state.canEdit) {
                     Text(stringResource(R.string.route_label_point))
                 }
             } else {
-                TextButton(onClick = onAddPoint, enabled = state.canEdit) {
+                TextButton(onClick = onAddPoint, enabled = enabled && state.canEdit) {
                     Text(stringResource(R.string.route_add_point))
                 }
             }
-            Button(onClick = onPlay, enabled = state.canEdit && state.points.size >= 2) {
+            Button(onClick = onPlay, enabled = enabled && state.canEdit && state.points.size >= 2) {
                 Text(stringResource(R.string.route_play))
             }
         }

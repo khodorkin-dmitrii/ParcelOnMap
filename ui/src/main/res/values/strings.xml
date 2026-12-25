@@ -53,4 +53,17 @@
     <string name="route_move_point_down">Move point %1$d down</string>
     <string name="route_drag_point">Drag to reorder point %1$d</string>
     <string name="route_points_done">Done</string>
+    <string name="route_my_location">My location</string>
+    <string name="route_location_loading">Finding your location…</string>
+    <string name="route_location_continue">Continue</string>
+    <string name="route_location_open_settings">Open settings</string>
+    <string name="route_location_permission_rationale">Allow location access to center the map on your device. You can then adjust the position and add a route point yourself.</string>
+    <string name="route_location_permission_settings">Location access is blocked. You can enable it in the app permissions in Settings, or continue placing points manually.</string>
+    <string name="route_location_permission_denied">Location access was not granted. You can still place points manually.</string>
+    <string name="route_location_enable_message">Turn on device location to find your position. You can enable it in Settings.</string>
+    <string name="route_location_disabled">Device location is off. You can still place points manually.</string>
+    <string name="route_location_timeout">Could not find a recent location in time. Try again outdoors or with a better signal.</string>
+    <string name="route_location_failed">Could not get your location. Check that location services are available and try again.</string>
+    <string name="route_location_settings_unavailable">Could not open Settings. You can enable location access from your device settings.</string>
+    <string name="route_location_approximate">Location is approximate. Adjust the position using the crosshair before adding a point.</string>
 </resources>

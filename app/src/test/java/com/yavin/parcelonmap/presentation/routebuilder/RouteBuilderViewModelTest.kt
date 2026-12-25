@@ -23,6 +23,58 @@ class RouteBuilderViewModelTest {
     @After fun tearDown() = store.clear()
 
     @Test
+    fun `device location moves camera without adding or changing route points`() {
+        val vm = RouteBuilderViewModel()
+        vm.onAimChanged(10.0, 20.0, null, false)
+        vm.addPoint()
+        val points = vm.uiState.value.points
+        vm.onDeviceLocationFound(47.5, 19.0, approximate = false)
+        val request = vm.uiState.value.cameraMoveRequest!!
+        assertEquals(47.5, request.camera.latitude, 0.0)
+        assertEquals(19.0, request.camera.longitude, 0.0)
+        assertEquals(16f, request.camera.zoom)
+        assertEquals(points, vm.uiState.value.points)
+        assertEquals(10.0, vm.uiState.value.aimLatitude, 0.0)
+        assertFalse(vm.uiState.value.canEdit)
+        vm.onCameraChanged(47.5, 19.0, 16f, 0f, 0f)
+        vm.onAimChanged(47.5, 19.0, null, false)
+        assertFalse(vm.uiState.value.canEdit)
+        vm.onCameraMoveHandled(request.id)
+        assertTrue(vm.uiState.value.canEdit)
+        assertEquals(points, vm.uiState.value.points)
+    }
+
+    @Test
+    fun `approximate location uses wider zoom and stale acknowledgement cannot clear a newer move`() {
+        val vm = RouteBuilderViewModel()
+        vm.onDeviceLocationFound(47.5, 19.0, approximate = false)
+        val first = vm.uiState.value.cameraMoveRequest!!
+        vm.onDeviceLocationFound(47.5, 19.0, approximate = true)
+        val second = vm.uiState.value.cameraMoveRequest!!
+        assertTrue(second.id > first.id)
+        assertEquals(12f, second.camera.zoom)
+        vm.onCameraMoveHandled(first.id)
+        assertEquals(second, vm.uiState.value.cameraMoveRequest)
+        vm.onCameraMoveHandled(second.id)
+        assertNull(vm.uiState.value.cameraMoveRequest)
+        assertTrue(vm.uiState.value.points.isEmpty())
+    }
+
+    @Test
+    fun `invalid device coordinates and location while editing label are ignored`() {
+        val vm = RouteBuilderViewModel()
+        vm.onDeviceLocationFound(Double.NaN, 19.0, false)
+        vm.onDeviceLocationFound(47.5, 181.0, false)
+        vm.onDeviceLocationFound(-91.0, 19.0, false)
+        assertNull(vm.uiState.value.cameraMoveRequest)
+        vm.onAimChanged(10.0, 20.0, null, false)
+        vm.addPoint()
+        vm.editLabel()
+        vm.onDeviceLocationFound(47.5, 19.0, false)
+        assertNull(vm.uiState.value.cameraMoveRequest)
+    }
+
+    @Test
     fun `adding requires a ready stationary map and does not duplicate selected point`() {
         val vm = RouteBuilderViewModel()
         vm.addPoint()
@@ -148,6 +200,8 @@ class RouteBuilderViewModelTest {
         val points = vm.uiState.value.points
         vm.play()
         assertEquals(ParcelRouteReplayPhase.MovingToStart, vm.uiState.value.replay.phase)
+        vm.onDeviceLocationFound(47.5, 19.0, false)
+        assertNull(vm.uiState.value.cameraMoveRequest)
         vm.deletePoint()
         vm.editLabel()
         vm.changeLabelDraft("Blocked")

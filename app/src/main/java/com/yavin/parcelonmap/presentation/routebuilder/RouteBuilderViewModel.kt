@@ -3,6 +3,7 @@ package com.yavin.parcelonmap.presentation.routebuilder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yavin.parcelonmap.ui.parcel.map.ParcelMapCameraState
+import com.yavin.parcelonmap.ui.parcel.map.ParcelMapCameraMoveRequest
 import com.yavin.parcelonmap.ui.parcel.map.ParcelRouteReplayPhase
 import com.yavin.parcelonmap.ui.parcel.map.ParcelRouteReplayState
 import com.yavin.parcelonmap.ui.routebuilder.RouteBuilderPoint
@@ -22,6 +23,29 @@ class RouteBuilderViewModel internal constructor(private val nowMillis: () -> Lo
     private val mutableState = MutableStateFlow(RouteBuilderUiState())
     val uiState = mutableState.asStateFlow()
     private var nextPointId = 0L
+    private var nextCameraMoveId = 0L
+
+    fun onDeviceLocationFound(latitude: Double, longitude: Double, approximate: Boolean) {
+        val state = uiState.value
+        if (state.replay.isRunning || state.editingPointId != null ||
+            !latitude.isFinite() || !longitude.isFinite() ||
+            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+        ) return
+        val target = state.camera.copy(
+            latitude = latitude,
+            longitude = longitude,
+            zoom = if (approximate) 12f else 16f
+        )
+        mutableState.value = state.copy(
+            cameraMoveRequest = ParcelMapCameraMoveRequest(++nextCameraMoveId, target)
+        )
+    }
+
+    fun onCameraMoveHandled(requestId: Long) {
+        mutableState.update {
+            if (it.cameraMoveRequest?.id == requestId) it.copy(cameraMoveRequest = null) else it
+        }
+    }
 
     fun onCameraChanged(latitude: Double, longitude: Double, zoom: Float, bearing: Float, tilt: Float) {
         mutableState.update {

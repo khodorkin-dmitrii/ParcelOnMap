@@ -27,6 +27,11 @@ data class ParcelMapCameraState(
     val tilt: Float = 0f
 )
 
+data class ParcelMapCameraMoveRequest(
+    val id: Long,
+    val camera: ParcelMapCameraState
+)
+
 data class ParcelRouteReplayState(
     val phase: ParcelRouteReplayPhase = ParcelRouteReplayPhase.Idle,
     val currentSegmentIndex: Int = 0,

@@ -1,6 +1,7 @@
 package com.yavin.parcelonmap.ui.routebuilder
 
 import com.yavin.parcelonmap.ui.parcel.map.ParcelMapCameraState
+import com.yavin.parcelonmap.ui.parcel.map.ParcelMapCameraMoveRequest
 import com.yavin.parcelonmap.ui.parcel.map.ParcelRouteReplayState
 
 data class RouteBuilderPoint(
@@ -20,10 +21,11 @@ data class RouteBuilderUiState(
     val isCameraMoving: Boolean = false,
     val replay: ParcelRouteReplayState = ParcelRouteReplayState(),
     val editingPointId: Long? = null,
-    val labelDraft: String = ""
+    val labelDraft: String = "",
+    val cameraMoveRequest: ParcelMapCameraMoveRequest? = null
 ) {
     val canEdit: Boolean
-        get() = isMapReady && !isCameraMoving && !replay.isRunning
+        get() = isMapReady && !isCameraMoving && !replay.isRunning && cameraMoveRequest == null
     val selectedPoint: RouteBuilderPoint?
         get() = points.find { it.id == selectedPointId }
 }
