@@ -402,7 +402,7 @@ private data class NumberedMarkerIcon(
 private const val SinglePointCameraZoom = 7f
 private const val RouteLineWidthPx = 10f
 private const val MinRouteCameraZoom = 2f
-private const val MaxRouteCameraZoom = 12f
+private const val MaxRouteCameraZoom = 17f
 private const val RouteSegmentAnimationDurationMillis = 3000L
 private const val InitialCameraMoveDurationMillis = 1000
 private const val CameraSegmentStartDelayMillis = 200L
@@ -519,11 +519,19 @@ private fun calculateInitialCameraZoom(
 private fun calculateRouteCameraZoom(
     start: LatLng,
     end: LatLng
-): Float {
-    val distanceMeters = SphericalUtil.computeDistanceBetween(start, end)
+): Float = calculateRouteCameraZoom(SphericalUtil.computeDistanceBetween(start, end))
+
+internal fun calculateRouteCameraZoom(distanceMeters: Double): Float {
     val distanceKm = distanceMeters / 1000.0
 
+    // Shared by both map screens. Short segments need street-level framing during replay;
+    // cap at 17 to retain context around nearby stops instead of zooming in on a single point.
     return when {
+        distanceMeters < 250 -> 17f
+        distanceMeters < 750 -> 16f
+        distanceMeters < 1500 -> 15f
+        distanceMeters < 3000 -> 14f
+        distanceMeters < 7500 -> 13f
         distanceKm < 25 -> 12f
         distanceKm < 75 -> 10f
         distanceKm < 150 -> 7f
